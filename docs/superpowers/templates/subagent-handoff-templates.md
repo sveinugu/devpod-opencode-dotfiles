@@ -30,7 +30,7 @@ Evidence (verbatim, source: <label>):
 
 `Preview:` is meta-commentary outside the packet, not a packet field.
 
-For non-trivial packets, use a separate preview wrapper. Show the exact outgoing dispatch content and explicitly ask for `ok / edit / cancel`.
+Follow the preview conditions and wrapper in `opencode-dispatch`.
 
 ### After successful launch
 
