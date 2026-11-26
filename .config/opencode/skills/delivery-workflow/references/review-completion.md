@@ -6,6 +6,10 @@ Offer the user first review and manual testing. Unless the user has instructed o
 
 Route committed work to the appropriate reviewer. Return feedback to the original author. The author commits revisions and may explain disagreements to the reviewer.
 
+Forward the complete review report verbatim with its source and reviewed artifact or revision; a summary does not replace it. For a new dispatch use Annex `Evidence (verbatim, source: <label>):`; for an existing author use the resume payload. Preserve a user-supplied session token and its payload verbatim. If the report cannot be supplied, disclose the omission and provide a reliable complete reference or ask how to proceed. Respect access restrictions and session failure rules.
+
+When the next workflow step and its authority are clear, proceed without asking the user to restate it. Preserve user-first review, required previews, approval checkpoints, scope decisions, and role and lane checks; ask when authority or the workflow is unclear.
+
 Continue until the reviewer approves or the review exceeds ten iterations. The iteration limit is not approval.
 
 Keep feedback conversational. Create a review record only when requested or required by the plan/spec. The reviewer owns it unless explicitly reassigned. GitHub review history suffices for PR review.
