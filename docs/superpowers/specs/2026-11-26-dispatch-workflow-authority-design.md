@@ -5,7 +5,7 @@ Status: Proposed; design direction approved, written specification pending revie
 
 ## Problem and scope
 
-The delegation contract preserves the user's words. A required workflow step may not appear in those words, however. A packet can then fail to explain why a specialist has authority to act.
+The delegation contract preserves the user's words. A required workflow step might not appear in those words, however. A packet can then fail to explain why a specialist has authority to act.
 
 A user message can address more than one specialist. A packet that quotes the whole message can expose a specialist to instructions meant for another. A summary of a review can omit material findings. A clear workflow can also stall while Maestro waits for the user to restate its next step.
 
@@ -31,7 +31,7 @@ Use a recipient-specific excerpt when including the full message would confuse t
 
 Do not treat instructions addressed only to another specialist as tasks for the recipient. If those instructions are necessary context, quote them verbatim with their original recipient labels. Make their contextual role clear without rewriting the user's words. If labels, shared instructions, boundaries or intended recipients are unclear, ask the user before dispatch.
 
-A full message remains the default when it is not explicitly multi-recipient. It also remains the default when an excerpt would be misleading. Partial messages and Annexes continue to trigger preview, except for the limited workflow continuation below.
+A full message remains the default when it is not explicitly multi-recipient. It also remains the default when an excerpt would be misleading. Partial messages and Annexes continue to trigger preview, except for the limited workflow continuation below. The other existing preview triggers remain in effect outside that exception.
 
 ## Recipient in a delegation preview
 
@@ -57,6 +57,8 @@ If any condition is not met, use the normal preview and approval rules. This inc
 ## Review feedback and proactive continuation
 
 When routing review feedback to its author, supply the complete review report verbatim. Include its source and the artifact or revision reviewed. A summary can accompany the report, but must not replace it. Preserve findings, severity, uncertainty, verdict and limitations. If the full report cannot be supplied, disclose the omission. Provide a reliable complete reference or ask how to proceed. Do not imply that a summary is the full report. Apply the existing packet and session routing rules. This requirement does not create a new free-form packet field.
+
+For a new dispatch, the existing Annex `Evidence (verbatim, source: <label>):` field can carry the full report in a fenced block. For an existing-author session, route the report in the resume payload. Preserve a user-supplied session token and its payload verbatim; do not insert or rewrite text in that payload.
 
 When the next workflow step and its authority are clear, Maestro should proceed without asking the user to restate it. For example, route a revised artifact for rereview when the applicable workflow calls for that step. Do not skip the user's first-review opportunity, a required preview, an approval checkpoint, a scope decision, or role and lane checks. When the workflow or authorization is unclear, ask. A preview `ok` authorizes only dispatch of the exact previewed payload to the displayed recipient for the displayed work item. It does not approve the artifact or a later phase.
 
@@ -93,7 +95,7 @@ Preserve verbatim user text, required formats, technical identifiers and distinc
 
 ## Policy surfaces and verification
 
-The follow-on policy work must update `.config/opencode/skills/opencode-dispatch/SKILL.md` for the packet and Annex rules. It must also update `.config/opencode/skills/delivery-workflow/references/review-completion.md` for full feedback and continuation.
+The follow-on policy work must update `.config/opencode/skills/opencode-dispatch/SKILL.md` for the packet and Annex rules and the preview continuation exception. It must also update `.config/opencode/skills/delivery-workflow/references/review-completion.md` for full feedback and workflow continuation.
 
 Update the shared `asd-ste100` triggers in `.config/opencode/AGENTS.md` for policy changes and substantive explanations. Review the skill and delivery-workflow guidance for conflicting exclusions, and update their cross-references or wording where needed.
 
@@ -124,4 +126,4 @@ The exact placement and wording of the constrained authority field are proposed 
 
 ## User Check-in
 
-Review this written design before planning or implementing policy changes. Confirm the authority field, recipient-specific quoting, recipient preview, full-report fallback, commit authority, clear-language triggers and preserved session and preview safeguards, or request revisions.
+Review this written design before planning or implementing policy changes. Confirm the authority field, recipient-specific quoting, recipient preview, full-report fallback, clear-language triggers and preserved session and preview safeguards, or request revisions. In particular, confirm or reject the limited continuation exception to preview approval and the proposed change to the tool-level commit rule.
