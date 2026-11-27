@@ -24,11 +24,11 @@ For tool ID `bash` only, replace this exact sentence, including the final period
 
 Use this exact replacement as a single line. Preserve the surrounding description byte for byte, including the existing Git safeguards:
 
-> Only commit when explicitly requested or when an approved workflow requires the commit within the authorized scope and the agent's role. Only amend, push, or create PRs when explicitly requested. Do not commit if the user prohibits it. Ask before committing if the workflow, role, or scope is unclear. This exception does not authorize merges or bypass other instructions or checkpoints.
+> Only commit when explicitly requested or when an approved workflow requires the commit within the authorized scope and the agent's role. Only amend, push, or create PRs when explicitly requested.
 
 ## User Check-in — Before implementation
 
-Review the exact replacement and the verification cases below. Approve the plan before implementation dispatch. Operator deployment and outside-nono verification remain separate steps.
+The user selected the two-sentence replacement from `eacda12`. The design's other safeguards still apply, but are not part of the replacement text. Approve the plan before implementation dispatch. Operator deployment and outside-nono verification remain separate steps.
 
 ## Task 1: Add and test the description-only hook
 
