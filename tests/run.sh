@@ -102,6 +102,7 @@ case "$context" in
       tests/pod-inside-nono/test_opencode_runtime_contract_alignment.sh
       tests/pod-inside-nono/test_opencode_path_resolution_contract.sh
       tests/pod-inside-nono/test_openai_compatible_fix_plugin_contract.sh
+      tests/pod-inside-nono/test_workflow_commit_tool_description.sh
       tests/pod-inside-nono/test_openai_compatible_fix_plugin_runtime_guard.sh
       tests/pod-inside-nono/test_nono_profile_layout.sh
       tests/pod-inside-nono/test_nono_profile_generator_contract.sh

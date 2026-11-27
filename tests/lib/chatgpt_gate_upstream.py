@@ -10,10 +10,54 @@ import json
 import os
 import ssl
 import sys
+import threading
 
 port, cert, key, log = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
 real, account, marker = os.environ['GATE_REAL'], os.environ['GATE_ACCOUNT'], os.environ['GATE_MARKER']
 STUB_TEXT = 'nono-injects-chatgpt-credentials'
+ORIGINAL_RULE = 'Only commit, amend, push, or create PRs when explicitly requested.'
+REPLACEMENT_RULE = ("Only commit when explicitly requested or when an approved workflow requires the commit "
+                    "within the authorized scope and the agent's role. Only amend, push, or create PRs when explicitly requested.")
+workflow_stage_file = os.path.join(os.path.dirname(log), 'workflow-stage')
+workflow_lock = threading.Lock()
+workflow_baseline = None
+
+
+def workflow_description_result(body):
+    """Compare descriptions in memory; return only the case and matched rule."""
+    global workflow_baseline
+    try:
+        with open(workflow_stage_file, encoding='utf-8') as fh:
+            stage = fh.read().strip()
+    except FileNotFoundError:
+        return None
+    if stage not in ('baseline', 'plugin', 'rollback', 'original'):
+        return None
+    tools = body.get('tools', [])
+    if not isinstance(tools, list):
+        return None
+    bash = [tool for tool in tools if isinstance(tool, dict) and tool.get('type') == 'function'
+            and tool.get('name') == 'bash']
+    if not bash:
+        return None
+    description = bash[0].get('description')
+    if len(bash) != 1 or not isinstance(description, str):
+        return {'stage': stage, 'result': 'invalid', 'rule': 'none'}
+    originals = description.count(ORIGINAL_RULE)
+    replacements = description.count(REPLACEMENT_RULE)
+    rule = 'original' if originals == 1 and replacements == 0 else (
+        'replacement' if replacements == 1 and originals == 0 else 'unexpected')
+    with workflow_lock:
+        if stage in ('baseline', 'original'):
+            if workflow_baseline is None and rule == 'original':
+                workflow_baseline = description
+            ok = rule == 'original' and description == workflow_baseline
+        elif stage == 'plugin':
+            ok = (workflow_baseline is not None and rule == 'replacement'
+                  and description.replace(REPLACEMENT_RULE, ORIGINAL_RULE) == workflow_baseline)
+        else:
+            ok = rule == 'original' and workflow_baseline is not None and description == workflow_baseline
+    return {'stage': stage, 'result': 'pass' if ok else 'fail', 'rule': rule}
 
 
 def events(model):
@@ -51,9 +95,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         auth = self.headers.get('authorization') or ''
         kind = 'real' if auth == 'Bearer ' + real else 'stub' if STUB_TEXT in auth else 'none' if not auth else 'other'
         has_account = self.headers.get('chatgpt-account-id') == account
+        entry = {'path': self.path, 'auth': kind, 'account': has_account,
+                 'auth_headers': len(self.headers.get_all('authorization') or [])}
+        if isinstance(body, dict):
+            result = workflow_description_result(body)
+            if result is not None:
+                entry['workflow_description'] = result
         with open(log, 'a', encoding='utf-8') as fh:
-            fh.write(json.dumps({'path': self.path, 'auth': kind, 'account': has_account,
-                                 'auth_headers': len(self.headers.get_all('authorization') or [])}) + '\n')
+            fh.write(json.dumps(entry) + '\n')
         self.close_connection = True
         if not (kind == 'real' and has_account and self.path == '/backend-api/codex/responses'):
             out = b'{"error":{"message":"gate upstream rejected credential"}}'
