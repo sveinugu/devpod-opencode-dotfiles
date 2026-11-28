@@ -44,6 +44,7 @@ case "$context" in
     tests=(
       tests/static/test_harness_structure.sh
       tests/static/test_general_agent_permissions_contract.sh
+      tests/static/test_vscode_home_permissions.sh
     )
     run_test_list "${tests[@]}"
     ;;

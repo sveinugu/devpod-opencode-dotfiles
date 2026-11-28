@@ -150,6 +150,8 @@ At runtime, the wrapper pins these paths under the `agent` identity, centered on
 The sandboxed agent is not granted broad access to `/home/agent`, `/home/agent/.local/share`, `/usr/local/bin`, or `/var/run/secrets/nono/providers`.
 It receives no blanket exceptions for shell configs outside the managed workspace root. Only `/workspaces/dotfiles/**/.zshrc` and `/workspaces/dotfiles/**/.zprofile` are exempted from the upstream shell-config deny group.
 
+The workspace init container sets the PVC-backed `/home/vscode` directory owner and group to `vscode` and its mode to `0700`. It does not recursively change the existing home contents. The init container refuses a symlink at the PVC subpath. Reapply the Deployment and verify the mounted home after a pod restart; changing the repository manifest alone does not change a running pod.
+
 Repo anchors for this contract:
 
 - `.config/nono/profiles/devspace-opencode-secure.jsonc`

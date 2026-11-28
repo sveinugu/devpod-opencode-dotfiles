@@ -44,6 +44,24 @@ spec:
               mountPath: /var/run/secrets/nono/providers
               readOnly: true
       initContainers:
+        - name: init-home-vscode-permissions
+          image: devspace-bare-hub
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+          command:
+            - sh
+            - -lc
+            - |
+              set -eu
+              mkdir -p /workspace-storage/home-vscode
+              [ ! -L /workspace-storage/home-vscode ] || exit 1
+              chown vscode:vscode /workspace-storage/home-vscode
+              chmod 0700 /workspace-storage/home-vscode
+          volumeMounts:
+            - name: workspace-storage
+              mountPath: /workspace-storage
         - name: init-home-agent-permissions
           image: devspace-bare-hub
           imagePullPolicy: IfNotPresent
