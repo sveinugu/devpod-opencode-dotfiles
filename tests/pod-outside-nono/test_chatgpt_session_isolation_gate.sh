@@ -22,12 +22,18 @@ R="$1"; PAT="$2"; URL="$3"; CONTROL="$4"
 req() {
   curl -sS -o /dev/null -w "%{http_code}" -X POST \
     -H "Authorization: Bearer nono-injects-chatgpt-credentials" -H "content-type: application/json" \
-    -d "{\"model\":\"gate\",\"stream\":true}" "$URL" 2>/dev/null || echo 000
+    -d "{\"model\":\"gate\",\"stream\":true}" "$URL" 2>"$R/curl.err" || echo 000
 }
 scan() {
   hits=0
   for file in /proc/[0-9]*/environ /proc/[0-9]*/cmdline; do
-    if grep -aqE "$PAT" "$file" 2>/dev/null; then hits=$((hits+1)); fi
+    if grep -aqE "$PAT" "$file" 2>/dev/null; then
+      hits=$((hits+1))
+      if [ "${1:-}" = diagnostic ]; then
+        pid="${file#/proc/}"; pid="${pid%%/*}"
+        printf "%s %s %s\n" "$pid" "$(cat "/proc/$pid/comm" 2>/dev/null)" "${file##*/}" >>"$R/scan-matches"
+      fi
+    fi
   done
   echo "$hits"
 }
@@ -41,7 +47,7 @@ while [ -n "$p" ] && [ "$p" -gt 1 ]; do
   p="$(sed -n "s/^PPid:[[:space:]]*//p" "/proc/$p/status" 2>/dev/null)"
 done
 if [ -n "$sup" ] && cat "/proc/$sup/environ" >/dev/null 2>&1; then echo allowed >"$R/supervisor_environ"; else echo "${sup:+denied}" >"$R/supervisor_environ"; fi
-scan >"$R/idle_hits"
+scan diagnostic >"$R/idle_hits"
 req >"$R/route_status" &
 c=$!
 total=0; seen=0; readable=0
@@ -68,6 +74,15 @@ gate_launch "$(gate_session 3600)" "$valid_profile" "$probe" '{}' "$gate_tmp/pro
   "$gate_tmp/results" "$gate_real_re" "$gate_base/responses" "$gate_tmp/results/control" || true
 [ "$(result finished)" = done ] || gate_fail "sandboxed probe did not finish; see $gate_tmp/probe.err (kept until exit)"
 [ "$(result control_match)" = yes ] || gate_fail "probe could not detect the token in its control file"
+rm "$gate_tmp/results/control"
+if [ "$(result idle_hits)" != 0 ]; then
+  printf 'Matching process metadata (no process contents):\n' >&2
+  cat "$gate_tmp/results/scan-matches" >&2
+fi
+if [ "$(result route_status)" != 200 ]; then
+  printf 'Synthetic request error:\n' >&2
+  cat "$gate_tmp/results/curl.err" >&2
+fi
 
 echo '== Injection'
 gate_check "stub request succeeds through the route" 200 "$(result route_status)"

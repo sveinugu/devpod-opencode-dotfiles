@@ -64,14 +64,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(out)
             return
+        chunks = [
+            f"event: {event['type']}\ndata: {json.dumps({**event, 'sequence_number': n})}\n\n".encode()
+            for n, event in enumerate(events(body.get('model') or 'gate'))
+        ]
         self.send_response(200)
         self.send_header('content-type', 'text/event-stream')
+        self.send_header('content-length', str(sum(map(len, chunks))))
         self.send_header('cache-control', 'no-cache')
         self.send_header('connection', 'close')
         self.end_headers()
-        for n, event in enumerate(events(body.get('model') or 'gate')):
-            event['sequence_number'] = n
-            self.wfile.write(f"event: {event['type']}\ndata: {json.dumps(event)}\n\n".encode())
+        for chunk in chunks:
+            self.wfile.write(chunk)
             self.wfile.flush()
 
 

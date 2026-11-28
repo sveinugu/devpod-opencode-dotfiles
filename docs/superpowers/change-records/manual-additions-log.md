@@ -552,6 +552,18 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: `devspace run-pipeline login --provider <chatgpt|copilot|uio-yellow|uio-red> [--reset]` replaces `chatgpt-login`. devspace reserves `-p` for `--profile`, so there is no short form. `copilot` runs OpenCode's GitHub Copilot login in the pod, answers its deployment-type question with GitHub.com through a pseudo-terminal, and stores the GitHub OAuth token in `github_token` after a Copilot API test call returns 200. The UiO variants read the key from a hidden host prompt and store it after a `gpt.uio.no` test call returns 200.
 - rationale: replace hand-run `kubectl` Secret edits for Copilot and UiO with the checked, single-key patch flow already used for ChatGPT. Implements the Copilot follow-up in the [ChatGPT plan support spec](../specs/2026-11-19-openai-chatgpt-plan-support-design.md#github-copilot-follow-up).
 
+### 2026-11-27 · `f035988` — Private loopback for the secure nono profile
+
+- scope: secure nono profile, profile generator contract and [nono policy runbook](../runbooks/nono-policy.md#isolated-loopback)
+- change: request a private Linux network namespace with TCP loopback and remove the host port range.
+- rationale: allow sandbox-local servers without granting access to host localhost. The namespace requires compatible host security policy.
+
+### 2026-11-28 · `a150510` — Restrict the PVC-backed vscode home directory
+
+- scope: workspace Deployment, static configuration check and [nono policy runbook](../runbooks/nono-policy.md#filesystem-policy)
+- change: a root init container creates the vscode home subdirectory, refuses a symlink, and sets its owner and mode without recursively changing its contents.
+- rationale: restrict other unprivileged pod users' access to the home directory.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:

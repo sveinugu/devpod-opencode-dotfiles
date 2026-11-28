@@ -47,6 +47,11 @@ ENV SHELL="/usr/bin/zsh"
 # Create dedicated non-sudo runtime identity for sandboxed agent/OpenCode workloads
 RUN if ! id -u agent >/dev/null 2>&1; then useradd --create-home --shell /usr/bin/zsh agent; fi
 
+# A private operator-owned temporary root; agent may traverse it only when a
+# sandbox explicitly grants access to a child path.
+RUN install -d -o vscode -g vscode -m 0700 /var/lib/vscode-agent-shared-tmp \
+    && setfacl -m u:agent:--x /var/lib/vscode-agent-shared-tmp
+
 # Install pinned root-owned OpenCode raw binary (versioned path + stable symlink)
 RUN set -eux; \
     opencode_version="v${OPENCODE_VERSION#v}"; \
