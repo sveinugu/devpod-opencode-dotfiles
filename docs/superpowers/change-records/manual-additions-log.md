@@ -564,11 +564,11 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: a root init container creates the vscode home subdirectory, refuses a symlink, and sets its owner and mode without recursively changing its contents.
 - rationale: restrict other unprivileged pod users' access to the home directory.
 
-### 2026-11-28 · `09508f7` — Isolated temporary state for ChatGPT gates
+### 2026-11-28 · `09508f7`, `ec29629` — Isolated temporary state for ChatGPT gates
 
 - scope: workspace image, ChatGPT gate fixtures and [test guidance](../../../tests/README.md)
-- change: provision a shared temporary root with traverse-only access for `agent`. The gates select it, derive test-only profile grants, and generate profiles without sudo in their fixtures. They report cleanup failures.
-- rationale: keep test state outside nono's broad workspace and `/tmp` grants without adding production profile grants or a privileged cleanup command.
+- change: provision a shared temporary root owned by `vscode` with traverse-only group access for `agent`. The gates select it, derive test-only profile grants, and generate profiles without sudo in their fixtures. They report cleanup failures. Group access replaces an image-layer ACL that was absent in the deployed container.
+- rationale: keep test state outside nono's broad workspace and `/tmp` grants without adding production profile grants.
 
 ## Operator reminder
 

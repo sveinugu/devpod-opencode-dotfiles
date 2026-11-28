@@ -16,6 +16,7 @@ gate_deployed_generator=/usr/local/libexec/dotfiles-generate-nono-profile
 gate_deployed_header_helper=/usr/local/libexec/dotfiles-chatgpt-headers
 gate_deployed_template=/etc/nono/profiles/devspace-opencode-secure.jsonc
 gate_runtime_path=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+source "$repo_root/tests/lib/shared-tmp.sh"
 
 gate_fail() {
   printf 'FAIL %s: %s\n' "$gate_test_name" "$1" >&2
@@ -42,6 +43,7 @@ gate_setup() {
   done
   [ -r "$gate_deployed_template" ] || gate_fail "deployed profile template is missing"
   command -v openssl >/dev/null || gate_fail "openssl is required"
+  command -v flock >/dev/null || gate_fail "flock is required"
 
   gate_agent_uid="$(id -u agent)" && gate_agent_gid="$(id -g agent)" || gate_fail "agent user not found"
 
@@ -53,10 +55,7 @@ gate_setup() {
     /var/lib/vscode-agent-shared-tmp|/var/lib/vscode-agent-shared-tmp/*) ;;
     *) gate_fail "TEMP/TMP/TMPDIR must select /var/lib/vscode-agent-shared-tmp" ;;
   esac
-  [ ! -L "$temp_root/tests" ] || gate_fail "temporary tests directory must not be a symlink"
-  mkdir -p "$temp_root/tests"
-  [ ! -L "$temp_root/tests" ] || gate_fail "temporary tests directory must not be a symlink"
-  setfacl -m u:agent:--x "$temp_root/tests"
+  [ -d "$temp_root/tests" ] && [ ! -L "$temp_root/tests" ] || gate_fail "provisioned temporary tests directory is missing or is a symlink"
   gate_tmp="$(context_make_test_tmpdir "$temp_root" "$gate_test_name")"
   gate_upstream_pid=''
   gate_cleanup_profile=''
@@ -70,13 +69,6 @@ gate_setup() {
   chmod 0777 "$gate_tmp/work" "$gate_tmp/results" "$gate_tmp/home" "$gate_tmp/home/.config" "$gate_tmp/home/.cache" \
     "$gate_tmp/home/.local" "$gate_tmp/home/.local/share" "$gate_tmp/home/.local/state"
   chmod 0755 "$gate_tmp/bin" "$gate_tmp/fixture" "$gate_tmp/fixture/profiles"
-
-  # This state is synthetic and belongs to the test operator, not the real
-  # agent home. Keep it protected from the sandbox while allowing cleanup.
-  mkdir -p "$gate_tmp/home/.local/state/nono"
-  chmod 0700 "$gate_tmp/home/.local/state/nono"
-  setfacl -m u:agent:rwx "$gate_tmp/home/.local/state/nono"
-  setfacl -d -m u:agent:rwx,u:vscode:rwx "$gate_tmp/home/.local/state/nono"
 
   # The deployed agent pack keeps its ownership and lockfile. The test only
   # links to it; it must not install, update, or modify the agent's pack.
@@ -248,28 +240,16 @@ gate_finish() {
   fi
 }
 
-# The sandbox removes only its granted test files. Protected nono state remains
-# inaccessible to the sandbox and must also be removed before the test passes.
+# The fixed-path sudo rule removes only the fixture moved into the cleanup slot.
 gate_cleanup() {
   local cleanup_status=0
-  [ -z "${gate_upstream_pid:-}" ] || kill "$gate_upstream_pid" 2>/dev/null || true
-  if [ -n "${gate_cleanup_profile:-}" ] && [ -d "${gate_tmp:-}" ]; then
-    local remover
-    remover="$(gate_probe cleanup '#!/bin/sh
-set -eu
-for dir in "$@"; do
-  if [ -d "$dir" ]; then
-    find "$dir" -mindepth 1 -depth -delete
+  if [ -n "${gate_upstream_pid:-}" ]; then
+    kill "$gate_upstream_pid" 2>/dev/null || true
+    wait "$gate_upstream_pid" 2>/dev/null || true
   fi
-done')"
-    gate_launch - "$gate_cleanup_profile" "$remover" '{}' "$gate_tmp/cleanup.out" "$gate_tmp/cleanup.err" \
-      "$gate_tmp/work" "$gate_tmp/results" "$gate_tmp/home/.opencode" "$gate_tmp/home/.config/opencode" \
-      "$gate_tmp/home/.cache" "$gate_tmp/home/.local/share/opencode" "$gate_tmp/home/.local/share/opentui" \
-      "$gate_tmp/home/.local/state/opencode" || cleanup_status=1
-  fi
-  if [ -n "${gate_tmp:-}" ]; then
-    rm -rf "$gate_tmp" || {
-      printf 'FAIL %s: could not remove %s\n' "${gate_test_name:-chatgpt gate}" "$gate_tmp" >&2
+  if [ -n "${gate_tmp:-}" ] && { [ -e "$gate_tmp" ] || [ -L "$gate_tmp" ]; }; then
+    shared_tmp_cleanup "$gate_tmp" || {
+      printf 'FAIL %s: fixture cleanup failed; see the path above\n' "${gate_test_name:-chatgpt gate}" >&2
       cleanup_status=1
     }
   fi

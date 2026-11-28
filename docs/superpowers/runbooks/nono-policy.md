@@ -218,6 +218,8 @@ The sudoers contract keeps only the launch-step provider variables needed for th
 
 The constrained sudoers runtime launch rule delegates to one root-owned launch helper (`/usr/local/libexec/dotfiles-launch-opencode-nono`). It does not match the full wrapped launch command inline. This reduces drift risk and keeps argument validation and least-privilege boundaries explicit in one audited helper.
 
+For test cleanup, `vscode` can invoke one fixed `/usr/bin/rm` command against `/var/lib/vscode-agent-shared-tmp/.cleanup`. The rule accepts no other path or arguments. Tests serialize cleanup, move one test fixture into that slot, and refuse to overwrite an existing slot. The command requests single-filesystem and root protections. The rule does not grant `agent` sudo access. The ChatGPT gates create their generated test profiles without sudo inside their fixtures; the normal launcher keeps its root-owned runtime profile flow.
+
 The wrapper always emits an end-of-options marker (`--`) before forwarding user args. The sudoers contract must therefore allow both launch-helper forms: with trailing argv (`-- *`) and without trailing argv (`--`).
 
 Credential routes configured in this profile are exactly `openai-chatgpt`, `anthropic`, `github-copilot`, `gpt-uio-yellow`, and `gpt-uio-red`.

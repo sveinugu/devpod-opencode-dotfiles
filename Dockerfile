@@ -50,6 +50,7 @@ RUN if ! id -u agent >/dev/null 2>&1; then useradd --create-home --shell /usr/bi
 # The agent's primary group can traverse this operator-owned root, but cannot
 # list or write it. Sandboxes need separate grants to child directories.
 RUN install -d -o vscode -g agent -m 0710 /var/lib/vscode-agent-shared-tmp
+RUN install -d -o vscode -g agent -m 0710 /var/lib/vscode-agent-shared-tmp/tests
 
 # Install pinned root-owned OpenCode raw binary (versioned path + stable symlink)
 RUN set -eux; \
@@ -131,6 +132,7 @@ RUN printf '%s\n' \
     'vscode ALL=(agent) NOPASSWD: /usr/bin/ln -sfn /workspaces/dotfiles/main/.config/opencode /home/agent/.config/opencode' \
     'vscode ALL=(agent) NOPASSWD: /usr/bin/ln -sfn /workspaces/dotfiles/work/*/.config/opencode /home/agent/.config/opencode' \
     'vscode ALL=(root) NOPASSWD: /usr/local/libexec/dotfiles-generate-nono-profile --template * --runtime * --output-dir /etc/nono/profiles/runtime' \
+    'vscode ALL=(root) NOPASSWD: /usr/bin/rm -rf --one-file-system --preserve-root=all -- /var/lib/vscode-agent-shared-tmp/.cleanup' \
     'vscode ALL=(root) NOPASSWD: /usr/local/libexec/dotfiles-launch-opencode-nono --setpriv-binary * --nono-binary * --profile * --agent-uid * --agent-gid * --runtime-home * --runtime-xdg-config-home * --runtime-xdg-cache-home * --runtime-xdg-data-home * --runtime-xdg-state-home * --opencode-xdg-state-home * --runtime-path * --runtime-bash-env * --opencode-config-content * --raw-opencode-binary * -- *' \
     'vscode ALL=(root) NOPASSWD: /usr/local/libexec/dotfiles-launch-opencode-nono --setpriv-binary * --nono-binary * --profile * --agent-uid * --agent-gid * --runtime-home * --runtime-xdg-config-home * --runtime-xdg-cache-home * --runtime-xdg-data-home * --runtime-xdg-state-home * --opencode-xdg-state-home * --runtime-path * --runtime-bash-env * --opencode-config-content * --raw-opencode-binary * --' \
     > /tmp/99-dotfiles-nono \

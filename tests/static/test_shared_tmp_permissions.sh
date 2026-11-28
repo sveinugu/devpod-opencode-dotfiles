@@ -9,6 +9,19 @@ grep -F "install -d -o vscode -g agent -m 0710 $shared_tmp" "$dockerfile" >/dev/
   printf 'FAIL test_shared_tmp_permissions: vscode must own the shared root and the agent group must have traverse-only access\n' >&2
   exit 1
 }
+grep -F "install -d -o vscode -g agent -m 0710 $shared_tmp/tests" "$dockerfile" >/dev/null || {
+  printf 'FAIL test_shared_tmp_permissions: gate fixture parent must not be group- or world-writable\n' >&2
+  exit 1
+}
+cleanup_rule="vscode ALL=(root) NOPASSWD: /usr/bin/rm -rf --one-file-system --preserve-root=all -- $shared_tmp/.cleanup"
+grep -F "'$cleanup_rule'" "$dockerfile" >/dev/null || {
+  printf 'FAIL test_shared_tmp_permissions: missing fixed-path cleanup rule\n' >&2
+  exit 1
+}
+[ "$(grep -Fc 'vscode ALL=(root) NOPASSWD: /usr/bin/rm' "$dockerfile")" = 1 ] || {
+  printf 'FAIL test_shared_tmp_permissions: root rm must have only the fixed cleanup rule\n' >&2
+  exit 1
+}
 python3 - "$repo_root/.config/nono/profiles/devspace-opencode-secure.jsonc" "$shared_tmp" <<'PY'
 import json
 import sys
