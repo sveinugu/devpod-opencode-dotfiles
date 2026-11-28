@@ -5,12 +5,8 @@ repo_root="$(git rev-parse --show-toplevel)"
 dockerfile="$repo_root/Dockerfile"
 shared_tmp='/var/lib/vscode-agent-shared-tmp'
 
-grep -F "install -d -o vscode -g vscode -m 0700 $shared_tmp" "$dockerfile" >/dev/null || {
-  printf 'FAIL test_shared_tmp_permissions: shared temporary directory must be owned by vscode and private\n' >&2
-  exit 1
-}
-grep -F "setfacl -m u:agent:--x $shared_tmp" "$dockerfile" >/dev/null || {
-  printf 'FAIL test_shared_tmp_permissions: agent must have traverse-only access\n' >&2
+grep -F "install -d -o vscode -g agent -m 0710 $shared_tmp" "$dockerfile" >/dev/null || {
+  printf 'FAIL test_shared_tmp_permissions: vscode must own the shared root and the agent group must have traverse-only access\n' >&2
   exit 1
 }
 python3 - "$repo_root/.config/nono/profiles/devspace-opencode-secure.jsonc" "$shared_tmp" <<'PY'
