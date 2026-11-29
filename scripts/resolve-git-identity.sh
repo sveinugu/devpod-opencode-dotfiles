@@ -34,7 +34,13 @@ emit_identity() {
 }
 
 emit_assignment() {
-  local escaped="${2//\'/\'\"\'\"\'}"
+  local remaining="$2"
+  local escaped=''
+  while [[ "$remaining" == *\'* ]]; do
+    escaped+="${remaining%%\'*}'\"'\"'"
+    remaining="${remaining#*\'}"
+  done
+  escaped+="$remaining"
   printf "%s='%s'\n" "$1" "$escaped"
 }
 
