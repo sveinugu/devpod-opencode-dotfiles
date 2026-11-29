@@ -1,7 +1,7 @@
 # Context for new delegations
 
 Date: 2026-11-29
-Status: Design direction approved; written specification pending user review
+Status: Written specification approved by user
 
 ## Problem and goal
 
