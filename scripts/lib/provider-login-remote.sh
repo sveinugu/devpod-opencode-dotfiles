@@ -44,7 +44,7 @@ require_provider() {
 # the GitHub deployment type, with the default (GitHub.com). The login then only
 # prints a URL and code and waits, so no keyboard input reaches it.
 copilot_login() {
-  exec python3 -I - "$raw_opencode_binary" <<'PY'
+  exec python3 -I - "$raw_opencode_binary" "$dir" <<'PY'
 import fcntl
 import os
 import pty
@@ -101,42 +101,57 @@ def wait_group():
 def stop_login(signum, _frame):
     for sig in signals:
         signal.signal(sig, signal.SIG_IGN)
+    raise Interrupted(signum)
+
+class Interrupted(Exception):
+    def __init__(self, signum):
+        self.signum = signum
+
+interrupted = None
+status = None
+try:
+    for sig in signals:
+        signal.signal(sig, stop_login)
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, signals)
+    # A new pseudo-terminal is 0x0, and the prompt draws nothing at that size.
+    try:
+        size = fcntl.ioctl(sys.stdin.fileno(), termios.TIOCGWINSZ, b'\0' * 8)
+        if struct.unpack('HHHH', size)[1] == 0:
+            raise OSError
+    except OSError:
+        size = struct.pack('HHHH', 24, 80, 0, 0)
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, size)
+
+    seen, answered = '', False
+    while True:
+        try:
+            data = os.read(fd, 4096)
+        except OSError:
+            break
+        if not data:
+            break
+        os.write(1, data)
+        if not answered:
+            # Spaces are drawn as cursor moves, so compare without escapes and whitespace.
+            seen = (seen + re.sub(r'\x1b\[[0-9;?]*[A-Za-z]|\s', '', data.decode('utf-8', 'replace')))[-4096:]
+            if 'SelectGitHubdeploymenttype' in seen:
+                os.write(fd, b'\r')
+                answered = True
+except Interrupted as error:
+    interrupted = error.signum
+finally:
+    for sig in signals:
+        signal.signal(sig, signal.SIG_IGN)
     signal_group()
-    reap_login()
+    status = reap_login()
     wait_group()
     os.close(fd)
-    sys.exit(128 + signum)
-
-for sig in signals:
-    signal.signal(sig, stop_login)
-signal.pthread_sigmask(signal.SIG_UNBLOCK, signals)
-# A new pseudo-terminal is 0x0, and the prompt draws nothing at that size.
-try:
-    size = fcntl.ioctl(sys.stdin.fileno(), termios.TIOCGWINSZ, b'\0' * 8)
-    if struct.unpack('HHHH', size)[1] == 0:
-        raise OSError
-except OSError:
-    size = struct.pack('HHHH', 24, 80, 0, 0)
-fcntl.ioctl(fd, termios.TIOCSWINSZ, size)
-
-seen, answered = '', False
-while True:
-    try:
-        data = os.read(fd, 4096)
-    except OSError:
-        break
-    if not data:
-        break
-    os.write(1, data)
-    if not answered:
-        # Spaces are drawn as cursor moves, so compare without escapes and whitespace.
-        seen = (seen + re.sub(r'\x1b\[[0-9;?]*[A-Za-z]|\s', '', data.decode('utf-8', 'replace')))[-4096:]
-        if 'SelectGitHubdeploymenttype' in seen:
-            os.write(fd, b'\r')
-            answered = True
-signal_group()
-status = reap_login()
-wait_group()
+    if status is not None:
+        marker = os.open(os.path.join(sys.argv[2], 'copilot-stopped'),
+                         os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        os.close(marker)
+if interrupted is not None:
+    sys.exit(128 + interrupted)
 sys.exit(os.waitstatus_to_exitcode(status) if status is not None else 1)
 PY
 }

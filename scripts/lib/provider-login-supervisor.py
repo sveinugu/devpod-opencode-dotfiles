@@ -97,9 +97,8 @@ def login(path, script, provider):
             time.sleep(0.05)
         status = process.wait()
 
-        # Copilot creates a separate PTY session. Its wrapper must exit normally
-        # after reaping that child; a signal-killed wrapper cannot prove that.
-        if provider == 'copilot' and status < 0:
+        # Copilot's separate PTY session must report that it was reaped.
+        if provider == 'copilot' and (status < 0 or not exists(dir_fd, 'copilot-stopped')):
             return 1
         if group_exists(process.pid):
             signal_group(process.pid, signal.SIGTERM)

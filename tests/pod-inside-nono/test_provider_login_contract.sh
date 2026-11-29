@@ -12,6 +12,7 @@ set -euo pipefail
 #   auth.json in the shape OpenCode 1.19.6 uses. Gate R1 checks the real shape.
 #   For Copilot it asks the deployment-type question first, so the pseudo-
 #   terminal answer is exercised.
+# - no-ack-wrapper: simulates a wrapper that exits before proving PTY cleanup.
 # - Copilot and UiO test calls: a local HTTP server stands in for the provider
 #   and accepts only the synthetic good credential.
 
@@ -78,6 +79,13 @@ if [ "${1:-}" = exec ]; then
     printf '%s\ninvalid trailing output\n' "$extracted"
     exit 0
   fi
+  if [ "${MOCK_LOGIN_OUTPUT_CLOSED:-}" = yes ] && [ "${2:-}" = login ]; then
+    "$@" | { :; }
+    exit $?
+  fi
+  if [ "${MOCK_COPILOT_NO_ACK:-}" = yes ] && [ "${2:-}" = login ]; then
+    exec python3 -I "${MOCK_REPO_REMOTE%/*}/provider-login-supervisor.py" login "$4" "$MOCK_NO_ACK_WRAPPER" copilot
+  fi
   if [ "${MOCK_INDEPENDENT_LOGIN:-}" = yes ] && [ "${2:-}" = login ]; then
     setsid "$@" &
     remote_pid=$!
@@ -102,6 +110,13 @@ store="${XDG_DATA_HOME:?}/opencode"
 mkdir -p "$store"
 if [ "$*" = 'auth login --provider github-copilot --method Login with GitHub Copilot' ]; then
   [ -t 0 ] || { printf 'mock opencode: Copilot login needs a terminal\n' >&2; exit 97; }
+  if [ "$MOCK_LOGIN" = output-failure ]; then
+    trap '' HUP TERM
+    printf '%s' "$$" >"$MOCK_LOGS/login_pid"
+    : >"$MOCK_LOGS/login_started"
+    printf 'synthetic Copilot output\n'
+    exec python3 -I -c 'import signal; signal.pause()'
+  fi
   printf '\033[36m\xe2\x97\x86\033[39m  Select\033[1CGitHub\033[1Cdeployment\033[1Ctype\n'
   IFS= read -r -t 5 _ || { printf 'mock opencode: deployment type not answered\n' >&2; exit 96; }
   : >"$MOCK_LOGS/deployment_answered"
@@ -127,6 +142,12 @@ case "$MOCK_LOGIN" in
 esac
 EOF
 chmod +x "$mock_bin"/*
+
+cat >"$mock_bin/no-ack-wrapper" <<'EOF'
+#!/usr/bin/env bash
+exit 7
+EOF
+chmod +x "$mock_bin/no-ack-wrapper"
 
 token='synthetic-access-0b9e'
 refresh='synthetic-refresh-6a2d'
@@ -180,6 +201,7 @@ run_env=(
   DEVSPACE_NAMESPACE=testing
   OPENCODE_RAW_BINARY="$mock_bin/opencode-raw"
   MOCK_REPO_REMOTE="$repo_root/scripts/lib/provider-login-remote.sh"
+  MOCK_NO_ACK_WRAPPER="$mock_bin/no-ack-wrapper"
   HUB_PROVIDER_LOGIN_REMOTE="$repo_root/scripts/lib/provider-login-remote.sh"
 )
 
@@ -372,6 +394,32 @@ done
 for login_provider in chatgpt copilot; do
   interrupt_login "$login_provider" TERM parent wait-stubborn
 done
+
+# A closed client output must not allow cleanup while the PTY login remains alive.
+rm -rf "$logs" && mkdir -p "$logs"
+status=0
+env "${run_env[@]}" MOCK_LOGIN=output-failure MOCK_LOGIN_OUTPUT_CLOSED=yes \
+  bash "$command" copilot </dev/null >"$tmp_root/out" 2>&1 || status=$?
+[ "$status" != 0 ] || fail 'copilot output failure: login must fail'
+[ -s "$logs/login_pid" ] || fail 'copilot output failure: login did not start'
+login_pid="$(cat "$logs/login_pid")"
+if kill -0 "$login_pid" 2>/dev/null; then
+  kill -KILL "$login_pid" 2>/dev/null || true
+  fail 'copilot output failure: PTY login is still running'
+fi
+[ -z "$(patches)" ] || fail 'copilot output failure: the Secret must not change'
+assert_clean 'copilot output failure'
+
+# A positive wrapper exit without a termination acknowledgement is not proof.
+rm -rf "$logs" && mkdir -p "$logs"
+status=0
+env "${run_env[@]}" MOCK_LOGIN=ok MOCK_COPILOT_NO_ACK=yes \
+  bash "$command" copilot </dev/null >"$tmp_root/out" 2>&1 || status=$?
+[ "$status" != 0 ] || fail 'copilot missing acknowledgement: login must fail'
+[ -n "$(ls -A "$pod_tmp")" ] || fail 'copilot missing acknowledgement: directory must be retained'
+grep -F 'could not remove' "$tmp_root/out" >/dev/null || fail 'copilot missing acknowledgement: retained directory must be reported'
+[ -z "$(patches)" ] || fail 'copilot missing acknowledgement: the Secret must not change'
+rm -rf "$pod_tmp"/*
 
 # Losing the remote exec process must still cancel the separately running login.
 rm -rf "$logs" && mkdir -p "$logs"
