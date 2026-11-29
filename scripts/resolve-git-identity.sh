@@ -34,7 +34,7 @@ emit_identity() {
 }
 
 emit_assignment() {
-  local escaped="${2//\'/\'\\\'\'}"
+  local escaped="${2//\'/\'\"\'\"\'}"
   printf "%s='%s'\n" "$1" "$escaped"
 }
 
