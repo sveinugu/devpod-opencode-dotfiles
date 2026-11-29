@@ -46,6 +46,7 @@ git init "$top_source" >/dev/null 2>&1
 )
 
 context_materialize_bare_repo_from_local "$top_source" "$workspace_root/.bare"
+bash "$repo_root/scripts/lib/ensure-bare-excludes.sh" "$workspace_root/.bare"
 git --git-dir="$workspace_root/.bare" worktree add "$workspace_root/main" main >/dev/null 2>&1
 
 mkdir -p "$workspace_root/state/hub/etc"
@@ -297,6 +298,7 @@ hub_merged_worktree="$workspace_root/work/feature/hub-merged"
 git --git-dir="$workspace_root/.bare" update-ref refs/remotes/origin/feature/hub-merged "$(git -C "$hub_merged_worktree" rev-parse HEAD)"
 printf 'merged change\n' >> "$hub_merged_worktree/README.md"
 git -C "$hub_merged_worktree" -c user.name='Test User' -c user.email='test@example.com' commit -qam 'merged change'
+merged_commit="$(git -C "$hub_merged_worktree" rev-parse HEAD)"
 git -C "$workspace_root/main" merge -q --ff-only feature/hub-merged
 
 HUB_WORKSPACE_ROOT="$workspace_root" HOME="$home_dir" bash "$retire_script" --repo hub --dry-run lane-hub-merged >"$tmpdir/merged-dry-run.out" 2>&1 || fail "retire-worktree should accept a branch merged into main when its upstream is behind: $(cat "$tmpdir/merged-dry-run.out")"
@@ -307,13 +309,14 @@ fi
 # A commit on neither the upstream nor main is still reported.
 printf 'unmerged change\n' >> "$hub_merged_worktree/README.md"
 git -C "$hub_merged_worktree" -c user.name='Test User' -c user.email='test@example.com' commit -qam 'unmerged change'
+unmerged_commit="$(git -C "$hub_merged_worktree" rev-parse HEAD)"
 set +e
 HUB_WORKSPACE_ROOT="$workspace_root" HOME="$home_dir" bash "$retire_script" --repo hub --dry-run lane-hub-merged >"$tmpdir/unmerged-refusal.out" 2>&1
 unmerged_refusal_rc="$?"
 set -e
 [ "$unmerged_refusal_rc" = '1' ] || fail 'retire-worktree should refuse a commit that neither upstream nor main has'
-grep -F 'unmerged change' "$tmpdir/unmerged-refusal.out" >/dev/null || fail 'retire-worktree should list the unmerged commit as local-only'
-if grep -F 'merged change' "$tmpdir/unmerged-refusal.out" | grep -vF 'unmerged change' >/dev/null; then
+grep -Fx "commit $unmerged_commit" "$tmpdir/unmerged-refusal.out" >/dev/null || fail 'retire-worktree should list the unmerged commit as local-only'
+if grep -Fx "commit $merged_commit" "$tmpdir/unmerged-refusal.out" >/dev/null; then
   fail 'retire-worktree must not list the merged commit as local-only'
 fi
 

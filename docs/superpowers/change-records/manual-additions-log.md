@@ -570,6 +570,12 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: provision a shared temporary root owned by `vscode` with traverse-only group access for `agent`. The gates select it, derive test-only profile grants, and generate profiles without sudo in their fixtures. They report cleanup failures. Group access replaces an image-layer ACL that was absent in the deployed container.
 - rationale: keep test state outside nono's broad workspace and `/tmp` grants without adding production profile grants.
 
+### 2026-11-28 · `9342f60` — Fixed-slot cleanup for shared test fixtures
+
+- scope: workspace image, shared test helper and [nono policy runbook](../runbooks/nono-policy.md#credential-policy)
+- change: permit `vscode` to run one fixed root `rm` command on the shared temporary cleanup slot. Tests serialize cleanup and move one fixture into the slot before invoking the command.
+- rationale: remove test-created protected state without granting `agent` sudo access or allowing the command to target arbitrary paths.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:

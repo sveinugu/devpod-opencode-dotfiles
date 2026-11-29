@@ -48,15 +48,35 @@ if [ "${1:-}" = exec ]; then
     printf 'Error from server (NotFound): deployments.apps "dotfiles-workspace" not found\n' >&2
     exit 1
   fi
+  for arg in "$@"; do
+    if [ "$arg" = -t ] && [ ! -t 0 ]; then
+      printf 'mock kubectl: -t requires terminal stdin\n' >&2
+      exit 95
+    fi
+  done
   while [ "$#" -gt 0 ] && [ "$1" != -- ]; do shift; done
   shift
   # A pod checkout's pod-side script runs as the repository copy; the requested path is recorded.
   case "$1" in
     /workspaces/dotfiles/*/scripts/lib/provider-login-remote.sh)
       printf '%s\n' "$1" >>"$MOCK_LOGS/remote_path"
+      export TMPDIR="$MOCK_POD_TMP"
       set -- "$MOCK_REPO_REMOTE" "${@:2}"
       ;;
   esac
+  if [ "${MOCK_PREPARE_WAIT:-}" = yes ] && [ "${2:-}" = prepare ]; then
+    : >"$MOCK_LOGS/prepare_started"
+    while :; do sleep 0.1; done
+  fi
+  if [ "${MOCK_EXTRACT_WAIT:-}" = yes ] && [ "${2:-}" = extract ]; then
+    : >"$MOCK_LOGS/extract_started"
+    while :; do sleep 0.1; done
+  fi
+  if [ "${MOCK_EXTRACT_TRAILING:-}" = yes ] && [ "${2:-}" = extract ]; then
+    extracted="$("$@")"
+    printf '%s\ninvalid trailing output\n' "$extracted"
+    exit 0
+  fi
   exec "$@"
 fi
 cat >"$call.stdin"
@@ -81,6 +101,7 @@ if [ "$*" = 'auth login --provider github-copilot --method Login with GitHub Cop
     ok|rejected) printf '{"github-copilot":{"type":"oauth","refresh":"%s","access":"%s","expires":0}}' "$MOCK_GH_TOKEN" "$MOCK_GH_TOKEN" >"$store/auth.json" ;;
     enterprise) printf '{"github-copilot":{"type":"oauth","refresh":"%s","access":"%s","expires":0,"enterpriseUrl":"ghe.example"}}' "$MOCK_GH_TOKEN" "$MOCK_GH_TOKEN" >"$store/auth.json" ;;
     failed) exit 1 ;;
+    wait) printf '%s' "$$" >"$MOCK_LOGS/login_pid"; : >"$MOCK_LOGS/login_started"; while :; do sleep 0.1; done ;;
   esac
   exit 0
 fi
@@ -92,7 +113,7 @@ case "$MOCK_LOGIN" in
   api) printf '{"openai":{"type":"api","key":"%s"}}' "$MOCK_TOKEN" >"$store/auth.json" ;;
   no-account) printf '{"openai":{"type":"oauth","access":"%s","refresh":"%s","expires":%s}}' "$MOCK_TOKEN" "$MOCK_REFRESH" "$expires_ms" >"$store/auth.json" ;;
   failed) exit 1 ;;
-  wait) : >"$MOCK_LOGS/login_started"; while :; do sleep 0.1; done ;;
+  wait) printf '%s' "$$" >"$MOCK_LOGS/login_pid"; : >"$MOCK_LOGS/login_started"; while :; do sleep 0.1; done ;;
 esac
 EOF
 chmod +x "$mock_bin"/*
@@ -137,6 +158,7 @@ check_url="http://127.0.0.1:$(cat "$tmp_root/check-port")"
 run_env=(
   PATH="$mock_bin:$PATH"
   MOCK_LOGS="$logs"
+  MOCK_POD_TMP="$pod_tmp"
   MOCK_TOKEN="$token"
   MOCK_REFRESH="$refresh"
   MOCK_ACCOUNT="$account"
@@ -270,6 +292,21 @@ case "$data_home" in
   *) fail "OpenCode login must use a temporary data directory, not the user's own" ;;
 esac
 
+# The host pipe must not require a host temporary directory; the pod still
+# receives its own temporary root from the mocked kubectl environment.
+rm -rf "$logs" && mkdir -p "$logs"
+host_env=()
+for entry in "${run_env[@]}"; do
+  case "$entry" in TMPDIR=*) ;; *) host_env+=("$entry") ;; esac
+done
+if ! env -u TMPDIR -u TMP -u TEMP "${host_env[@]}" BASH_ENV=/dev/null MOCK_LOGIN=ok \
+    bash "$command" chatgpt </dev/null >"$tmp_root/out" 2>&1; then
+  fail "login must not require a host temporary directory: $(cat "$tmp_root/out")"
+fi
+check_patch session || fail 'login without host temporary variables should patch the session'
+assert_quiet 'login without host temporary variables'
+assert_clean 'login without host temporary variables'
+
 # Invalid login results never reach the Secret.
 for scenario in failed expired api no-account; do
   [ "$(login "$scenario" chatgpt)" != 0 ] || fail "$scenario: command must fail"
@@ -278,21 +315,73 @@ for scenario in failed expired api no-account; do
   assert_clean "$scenario"
 done
 
-# Interrupt during login.
-for signal in INT TERM; do
+# Extra output after a valid session must not be silently accepted.
+[ "$(MOCK_EXTRACT_TRAILING=yes login ok chatgpt)" != 0 ] || fail 'trailing extract output must be refused'
+[ -z "$(patches)" ] || fail 'trailing extract output must not change the Secret'
+assert_clean 'trailing extract output'
+
+# Interrupt either login through its process group or its host process only.
+interrupt_login() {
+  local login_provider="$1" login_signal="$2" target="$3"
+  local pid login_pid status=0
   rm -rf "$logs" && mkdir -p "$logs"
   set -m
-  env "${run_env[@]}" MOCK_LOGIN=wait bash "$command" chatgpt </dev/null >"$tmp_root/out" 2>&1 &
+  env "${run_env[@]}" MOCK_LOGIN=wait bash "$command" "$login_provider" </dev/null >"$tmp_root/out" 2>&1 &
   pid=$!
   set +m
   for _ in $(seq 1 100); do [ -e "$logs/login_started" ] && break; sleep 0.05; done
-  [ -e "$logs/login_started" ] || { kill -KILL -- "-$pid" 2>/dev/null || true; fail "$signal: login did not start"; }
-  kill -"$signal" -- "-$pid"
+  [ -e "$logs/login_started" ] || { kill -KILL -- "-$pid" 2>/dev/null || true; fail "$login_provider $target $login_signal: login did not start"; }
+  login_pid="$(cat "$logs/login_pid")"
+  if [ "$target" = group ]; then
+    kill -"$login_signal" -- "-$pid"
+  else
+    kill -"$login_signal" "$pid"
+  fi
+  for _ in $(seq 1 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.05; done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -TERM -- "-$pid" 2>/dev/null || true
+    kill -TERM "$login_pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    fail "$login_provider $target $login_signal: command did not finish"
+  fi
+  wait "$pid" || status=$?
+  [ "$status" != 0 ] || fail "$login_provider $target $login_signal: interrupted command must fail"
+  if kill -0 "$login_pid" 2>/dev/null; then
+    kill -TERM "$login_pid" 2>/dev/null || true
+    fail "$login_provider $target $login_signal: login process is still running"
+  fi
+  [ -z "$(patches)" ] || fail "$login_provider $target $login_signal: the Secret must not change"
+  assert_clean "$login_provider $target $login_signal"
+}
+for login_provider in chatgpt copilot; do
+  for login_signal in INT TERM HUP; do
+    interrupt_login "$login_provider" "$login_signal" group
+    interrupt_login "$login_provider" "$login_signal" parent
+  done
+done
+
+# A parent-only TERM during pod setup or extraction must stop kubectl and clean up.
+for pending_step in prepare extract; do
+  rm -rf "$logs" && mkdir -p "$logs"
+  wait_env="MOCK_${pending_step^^}_WAIT=yes"
+  set -m
+  env "${run_env[@]}" "$wait_env" MOCK_LOGIN=ok bash "$command" chatgpt </dev/null >"$tmp_root/out" 2>&1 &
+  pid=$!
+  set +m
+  for _ in $(seq 1 100); do [ -e "$logs/${pending_step}_started" ] && break; sleep 0.05; done
+  [ -e "$logs/${pending_step}_started" ] || { kill -KILL -- "-$pid" 2>/dev/null || true; fail "$pending_step TERM: step did not start"; }
+  kill -TERM "$pid"
+  for _ in $(seq 1 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.05; done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -TERM -- "-$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    fail "$pending_step TERM: command did not finish"
+  fi
   status=0
   wait "$pid" || status=$?
-  [ "$status" != 0 ] || fail "$signal: interrupted command must fail"
-  [ -z "$(patches)" ] || fail "$signal: the Secret must not change"
-  assert_clean "$signal"
+  [ "$status" != 0 ] || fail "$pending_step TERM: interrupted command must fail"
+  [ -z "$(patches)" ] || fail "$pending_step TERM: the Secret must not change"
+  assert_clean "$pending_step TERM"
 done
 
 # Reset removes only the key and runs no login.
@@ -354,6 +443,17 @@ check_key_patch github_token "$gh_good" || fail "copilot: login should store the
 assert_secret_quiet copilot "$gh_good"
 assert_clean copilot
 tail -n1 "$tmp_root/check-requests" | grep -F '"path": "/copilot/models"' | grep -F 'Copilot-Integration-Id' >/dev/null || fail "copilot: the test call must reach the Copilot check endpoint"
+
+# A terminal login must retain terminal stdin for kubectl's -t option.
+rm -rf "$logs" && mkdir -p "$logs"
+printf -v tty_command '%q ' bash "$command" copilot
+env "${run_env[@]}" MOCK_LOGIN=ok bash -c '
+  source "$1"
+  context_run_interactive_script "" "$2" "$3"
+' _ "$repo_root/tests/lib/context-guards.sh" "$tmp_root/tty.out" "$tty_command" >"$tmp_root/tty-run.out" 2>&1 || fail 'copilot terminal login could not run'
+grep -F 'GitHub Copilot connected' "$tmp_root/tty.out" >/dev/null || fail "copilot terminal login failed: $(cat "$tmp_root/tty.out")"
+grep -lFx -- '-t' "$logs"/call-*.args >/dev/null || fail 'copilot terminal login must pass -t to kubectl'
+assert_clean 'copilot terminal login'
 
 for scenario in enterprise failed; do
   [ "$(login "$scenario" copilot)" != 0 ] || fail "copilot $scenario: command must fail"

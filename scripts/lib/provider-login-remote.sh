@@ -42,19 +42,41 @@ require_provider() {
 # the GitHub deployment type, with the default (GitHub.com). The login then only
 # prints a URL and code and waits, so no keyboard input reaches it.
 copilot_login() {
-  python3 -I - "$raw_opencode_binary" <<'PY'
+  exec python3 -I - "$raw_opencode_binary" <<'PY'
 import fcntl
 import os
 import pty
 import re
+import signal
 import struct
 import sys
 import termios
 
 argv = [sys.argv[1], 'auth', 'login', '--provider', 'github-copilot', '--method', 'Login with GitHub Copilot']
+signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+signal.pthread_sigmask(signal.SIG_BLOCK, signals)
 pid, fd = pty.fork()
 if pid == 0:
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, signals)
     os.execv(argv[0], argv)
+
+def stop_login(signum, _frame):
+    for sig in signals:
+        signal.signal(sig, signal.SIG_IGN)
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        os.waitpid(pid, 0)
+    except ChildProcessError:
+        pass
+    os.close(fd)
+    sys.exit(128 + signum)
+
+for sig in signals:
+    signal.signal(sig, stop_login)
+signal.pthread_sigmask(signal.SIG_UNBLOCK, signals)
 # A new pseudo-terminal is 0x0, and the prompt draws nothing at that size.
 try:
     size = fcntl.ioctl(sys.stdin.fileno(), termios.TIOCGWINSZ, b'\0' * 8)
@@ -106,7 +128,7 @@ case "$step" in
       copilot_login
     else
       printf 'Open the URL below in a browser and enter the code to log in with ChatGPT Plus/Pro.\n' >&2
-      "$raw_opencode_binary" auth login --provider openai --method 'ChatGPT Pro/Plus (headless)'
+      exec "$raw_opencode_binary" auth login --provider openai --method 'ChatGPT Pro/Plus (headless)'
     fi
     ;;
   extract)

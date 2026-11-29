@@ -133,39 +133,6 @@ if [ "$mode" = --reset ]; then
   exit 0
 fi
 
-# pod_login: run OpenCode's login in the pod and print the extracted value on stdout.
-# remote and login_dir are not local: the EXIT trap needs them after the function returns.
-remote=''
-login_dir=''
-pod_login() {
-  local tty_flags=(-i)
-  remote="${HUB_PROVIDER_LOGIN_REMOTE:-}"
-  if [ -z "$remote" ]; then
-    remote="$(resolve_remote)" || exit 1
-    printf 'Using the pod checkout %s.\n' "${remote%/scripts/lib/provider-login-remote.sh}" >&2
-  fi
-
-  cleanup() {
-    if [ -n "$login_dir" ]; then
-      pod_exec -- "$remote" cleanup "$login_dir" </dev/null >/dev/null 2>&1 || printf 'warning: could not remove %s in the pod; remove it by hand\n' "$login_dir" >&2
-      login_dir=''
-    fi
-  }
-  trap cleanup EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
-  trap 'exit 129' HUP
-
-  login_dir="$(pod_exec -- "$remote" prepare </dev/null)"
-  if [ -t 0 ] && [ -t 2 ]; then
-    tty_flags=(-i -t)
-  fi
-  # The login's own output goes to the terminal; only extract writes to stdout.
-  pod_exec "${tty_flags[@]}" -- "$remote" login "$provider" "$login_dir" >&2 || refuse_unchanged 'the OpenCode login did not finish'
-  pod_exec -- "$remote" extract "$provider" "$login_dir" </dev/null || refuse_unchanged "no usable $label login"
-  cleanup
-}
-
 # prompt_key: read an API key without echo from the terminal, or from stdin.
 prompt_key() {
   local key=''
@@ -184,9 +151,91 @@ prompt_key() {
   printf '%s' "$key"
 }
 
+# Read the result and completion status through an anonymous pipe. The first
+# line names the child so the parent can stop it and wait for cleanup.
+capture_pod_login() {
+  local login_pid='' pending_signal='' pending_status=''
+  local line='' payload='' status_line='' status_marker='__DOTFILES_PROVIDER_LOGIN_STATUS__:'
+  local remote="${HUB_PROVIDER_LOGIN_REMOTE:-}" capture_helper=''
+  if [ -z "$remote" ]; then
+    remote="$(resolve_remote)" || return 1
+    printf 'Using the pod checkout %s.\n' "${remote%/scripts/lib/provider-login-remote.sh}" >&2
+  fi
+  capture_helper="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/scripts/lib/provider-login-capture.py"
+  [ -r "$capture_helper" ] || { printf 'refused: login capture helper is missing\n' >&2; return 1; }
+  handle_signal() {
+    if [ -z "$login_pid" ]; then
+      pending_signal="$1"
+      pending_status="$2"
+      return
+    fi
+    trap '' INT TERM HUP
+    kill -TERM "$login_pid" 2>/dev/null || true
+    while IFS= read -r line <&3 || [ -n "$line" ]; do line=''; done
+    exec 3<&-
+    exit "$2"
+  }
+  trap 'handle_signal INT 130' INT
+  trap 'handle_signal TERM 143' TERM
+  trap 'handle_signal HUP 129' HUP
+  exec 3< <(
+    exec python3 -I "$capture_helper" "$kubectl_bin" "$namespace" "$deployment" "$container" "$remote" "$provider" "$label" "$status_marker"
+  )
+  if ! IFS= read -r login_pid <&3; then
+    if [ -z "$pending_status" ]; then
+      exec 3<&-
+      trap - INT TERM HUP
+      printf 'refused: could not start the login process\n' >&2
+      return 1
+    fi
+    trap '' INT TERM HUP
+    if ! IFS= read -r login_pid <&3; then
+      exec 3<&-
+      return "$pending_status"
+    fi
+  fi
+  case "$login_pid" in
+    ''|*[!0-9]*)
+      exec 3<&-
+      trap - INT TERM HUP
+      printf 'refused: invalid login process identity\n' >&2
+      return 1
+      ;;
+  esac
+  if [ -n "$pending_signal" ]; then
+    handle_signal "$pending_signal" "$pending_status"
+  fi
+  while IFS= read -r line <&3 || [ -n "$line" ]; do
+    payload="${payload}${line}"$'\n'
+  done
+  exec 3<&-
+  login_pid=''
+  trap - INT TERM HUP
+  [ -z "$pending_status" ] || return "$pending_status"
+  payload="${payload%$'\n'}"
+  case "$payload" in
+    *$'\n'*)
+      status_line="${payload##*$'\n'}"
+      value="${payload%$'\n'*}"
+      ;;
+    *) printf 'refused: login process did not report completion\n' >&2; return 1 ;;
+  esac
+  case "$status_line" in
+    "$status_marker"*) status_line="${status_line#"$status_marker"}" ;;
+    *) printf 'refused: login process did not report completion\n' >&2; return 1 ;;
+  esac
+  case "$status_line" in
+    ''|*[!0-9]*) printf 'refused: invalid login process status\n' >&2; return 1 ;;
+  esac
+  while [[ "$value" == *$'\n' ]]; do
+    value="${value%$'\n'}"
+  done
+  return "$status_line"
+}
+
 case "$provider" in
   chatgpt)
-    value="$(pod_login)"
+    capture_pod_login
     # Check the value again on the host; print only the expiry.
     expiry="$(printf '%s' "$value" | python3 -I -c '
 import datetime, json, sys, time
@@ -202,7 +251,7 @@ print(datetime.datetime.fromtimestamp(s["expires_at"], datetime.timezone.utc).st
     done_message="ChatGPT connected in $namespace/$secret_name. The login expires $expiry; log in again before then."
     ;;
   copilot)
-    value="$(pod_login)"
+    capture_pod_login
     # Many agent roles use Copilot, so the new token must work before it replaces the old one.
     printf '%s' "$value" | check_bearer "$copilot_check_url" 'Copilot-Integration-Id: vscode-chat' \
       || refuse_unchanged 'the Copilot test call with the new token failed'
