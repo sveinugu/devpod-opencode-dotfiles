@@ -63,28 +63,46 @@ if pid == 0:
     signal.pthread_sigmask(signal.SIG_UNBLOCK, signals)
     os.execv(argv[0], argv)
 
-def signal_group():
+def signal_group(signum=signal.SIGTERM):
     try:
-        os.killpg(pid, signal.SIGTERM)
+        os.killpg(pid, signum)
     except ProcessLookupError:
         pass
 
+def reap_login():
+    deadline = time.monotonic() + 2
+    while True:
+        try:
+            waited, status = os.waitpid(pid, os.WNOHANG)
+        except ChildProcessError:
+            return None
+        if waited:
+            return status
+        if time.monotonic() >= deadline:
+            signal_group(signal.SIGKILL)
+            try:
+                return os.waitpid(pid, 0)[1]
+            except ChildProcessError:
+                return None
+        time.sleep(0.05)
+
 def wait_group():
+    deadline = time.monotonic() + 2
     while True:
         try:
             os.killpg(pid, 0)
         except ProcessLookupError:
             break
+        if deadline is not None and time.monotonic() >= deadline:
+            signal_group(signal.SIGKILL)
+            deadline = None
         time.sleep(0.05)
 
 def stop_login(signum, _frame):
     for sig in signals:
         signal.signal(sig, signal.SIG_IGN)
     signal_group()
-    try:
-        os.waitpid(pid, 0)
-    except ChildProcessError:
-        pass
+    reap_login()
     wait_group()
     os.close(fd)
     sys.exit(128 + signum)
@@ -117,9 +135,9 @@ while True:
             os.write(fd, b'\r')
             answered = True
 signal_group()
-_, status = os.waitpid(pid, 0)
+status = reap_login()
 wait_group()
-sys.exit(os.waitstatus_to_exitcode(status))
+sys.exit(os.waitstatus_to_exitcode(status) if status is not None else 1)
 PY
 }
 

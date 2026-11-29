@@ -50,6 +50,13 @@ def group_exists(pid):
         return False
 
 
+def signal_group(pid, signum):
+    try:
+        os.killpg(pid, signum)
+    except ProcessLookupError:
+        pass
+
+
 def relay(path, script, provider):
     return subprocess.call(
         [sys.executable, __file__, 'login', path, script, provider],
@@ -78,13 +85,15 @@ def login(path, script, provider):
     try:
         process = subprocess.Popen([script, '_run', provider, path], start_new_session=True)
         cancelled = False
+        deadline = None
         while process.poll() is None:
             if not cancelled and (interrupted or exists(dir_fd, 'cancel')):
                 cancelled = True
-                try:
-                    os.killpg(process.pid, signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
+                signal_group(process.pid, signal.SIGTERM)
+                deadline = time.monotonic() + 2
+            elif deadline is not None and provider != 'copilot' and time.monotonic() >= deadline:
+                signal_group(process.pid, signal.SIGKILL)
+                deadline = None
             time.sleep(0.05)
         status = process.wait()
 
@@ -93,11 +102,12 @@ def login(path, script, provider):
         if provider == 'copilot' and status < 0:
             return 1
         if group_exists(process.pid):
-            try:
-                os.killpg(process.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+            signal_group(process.pid, signal.SIGTERM)
+            deadline = time.monotonic() + 2
             while group_exists(process.pid):
+                if deadline is not None and time.monotonic() >= deadline:
+                    signal_group(process.pid, signal.SIGKILL)
+                    deadline = None
                 time.sleep(0.05)
         mark(dir_fd, 'finished')
         return status if status >= 0 else 128 - status

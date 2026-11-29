@@ -110,6 +110,7 @@ if [ "$*" = 'auth login --provider github-copilot --method Login with GitHub Cop
     enterprise) printf '{"github-copilot":{"type":"oauth","refresh":"%s","access":"%s","expires":0,"enterpriseUrl":"ghe.example"}}' "$MOCK_GH_TOKEN" "$MOCK_GH_TOKEN" >"$store/auth.json" ;;
     failed) exit 1 ;;
     wait) printf '%s' "$$" >"$MOCK_LOGS/login_pid"; : >"$MOCK_LOGS/login_started"; while :; do sleep 0.1; done ;;
+    wait-stubborn) trap '' TERM; printf '%s' "$$" >"$MOCK_LOGS/login_pid"; : >"$MOCK_LOGS/login_started"; exec python3 -I -c 'import signal; signal.pause()' ;;
   esac
   exit 0
 fi
@@ -122,6 +123,7 @@ case "$MOCK_LOGIN" in
   no-account) printf '{"openai":{"type":"oauth","access":"%s","refresh":"%s","expires":%s}}' "$MOCK_TOKEN" "$MOCK_REFRESH" "$expires_ms" >"$store/auth.json" ;;
   failed) exit 1 ;;
   wait) printf '%s' "$$" >"$MOCK_LOGS/login_pid"; : >"$MOCK_LOGS/login_started"; while :; do sleep 0.1; done ;;
+  wait-stubborn) trap '' TERM; printf '%s' "$$" >"$MOCK_LOGS/login_pid"; : >"$MOCK_LOGS/login_started"; exec python3 -I -c 'import signal; signal.pause()' ;;
 esac
 EOF
 chmod +x "$mock_bin"/*
@@ -330,11 +332,11 @@ assert_clean 'trailing extract output'
 
 # Interrupt either login through its process group or its host process only.
 interrupt_login() {
-  local login_provider="$1" login_signal="$2" target="$3"
+  local login_provider="$1" login_signal="$2" target="$3" scenario="${4:-wait}"
   local pid login_pid status=0
   rm -rf "$logs" && mkdir -p "$logs"
   set -m
-  env "${run_env[@]}" MOCK_LOGIN=wait MOCK_INDEPENDENT_LOGIN=yes bash "$command" "$login_provider" </dev/null >"$tmp_root/out" 2>&1 &
+  env "${run_env[@]}" MOCK_LOGIN="$scenario" MOCK_INDEPENDENT_LOGIN=yes bash "$command" "$login_provider" </dev/null >"$tmp_root/out" 2>&1 &
   pid=$!
   set +m
   for _ in $(seq 1 100); do [ -e "$logs/login_started" ] && break; sleep 0.05; done
@@ -348,14 +350,14 @@ interrupt_login() {
   for _ in $(seq 1 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.05; done
   if kill -0 "$pid" 2>/dev/null; then
     kill -TERM -- "-$pid" 2>/dev/null || true
-    kill -TERM "$login_pid" 2>/dev/null || true
+    kill -KILL "$login_pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
     fail "$login_provider $target $login_signal: command did not finish"
   fi
   wait "$pid" || status=$?
   [ "$status" != 0 ] || fail "$login_provider $target $login_signal: interrupted command must fail"
   if kill -0 "$login_pid" 2>/dev/null; then
-    kill -TERM "$login_pid" 2>/dev/null || true
+    kill -KILL "$login_pid" 2>/dev/null || true
     fail "$login_provider $target $login_signal: login process is still running"
   fi
   [ -z "$(patches)" ] || fail "$login_provider $target $login_signal: the Secret must not change"
@@ -366,6 +368,9 @@ for login_provider in chatgpt copilot; do
     interrupt_login "$login_provider" "$login_signal" group
     interrupt_login "$login_provider" "$login_signal" parent
   done
+done
+for login_provider in chatgpt copilot; do
+  interrupt_login "$login_provider" TERM parent wait-stubborn
 done
 
 # Losing the remote exec process must still cancel the separately running login.
