@@ -16,6 +16,28 @@ Important guardrails:
 - Use `/workspaces/dotfiles/main` for the default checkout and `/workspaces/dotfiles/work/<branch>` for feature worktrees.
 - Prefer `bin/new-worktree` and `bin/clone-repo` over manual `git worktree add` or `git clone` in the managed workspace.
 
+## Backup: future work
+
+Workspace backup is not implemented. The persistent volume is not an independent backup; loss of the volume or cluster can also mean loss of workspace data. Preserve important data separately, including unpushed work and local state.
+
+The [workspace design](docs/superpowers/specs/2026-05-23-devspace-bare-hub-workspace-design.md#backup-and-export-architecture) describes a future host-pull backup and export flow. It is a design, not an available backup or restore procedure.
+
+In the current Colima environment, the nono AppArmor rule is installed at `/etc/apparmor.d/dotfiles-nono-loopback` and the `dotfiles-nono-loopback-test` profile is loaded. The supplied profile is:
+
+```apparmor
+abi <abi/4.0>,
+include <tunables/global>
+
+profile dotfiles-nono-loopback-test /usr/local/bin/nono flags=(unconfined) {
+  userns,
+  include if exists <local/nono>
+}
+```
+
+The profile permits user namespace creation for `/usr/local/bin/nono` and uses the `unconfined` flag. It affects the Colima VM's AppArmor policy, not only this pod; see [nono Policy](docs/superpowers/runbooks/nono-policy.md#isolated-loopback). The file was reported as owned by `root:root` with mode `644`.
+
+Verification that the rule reloads after a Colima restart is deferred until PVC backup is available. A restart stops the cluster and ends active sessions; it does not itself request PVC deletion, but PVC survival has not been verified here. The `destroy` pipeline explicitly deletes the PVC.
+
 ## Main runbooks
 
 - [DevSpace Bare Hub Usage](docs/superpowers/runbooks/devspace-bare-hub-usage.md) — day-to-day pod usage, install flow, navigation helpers, child repo onboarding, and managed worktree commands.
