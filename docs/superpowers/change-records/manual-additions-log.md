@@ -539,6 +539,7 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - scope: `opencode-dispatch` skill and subagent handoff template
 - change: packets use a fixed preamble to identify the recipient as a subagent and explain that Maestro relays the user's words. The receiving guidance explains the handoff. The recipient and assigned-work fields added in `a4bd15d` were removed in `64dc2dc`.
 - rationale: clarify the recipient's situation without letting the delegator paraphrase the work as a packet requirement.
+- follow-on: [Delegation context design](../specs/2026-11-29-delegation-context-design.md).
 
 ### 2026-11-25 · `fb93673`, `8094d3b` — Retirement safety for merged branches and the install branch
 
