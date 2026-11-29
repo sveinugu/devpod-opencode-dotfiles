@@ -8,7 +8,7 @@ Make agent communication easier for the user to understand. Keep the detail and 
 
 Require agents to load and apply `asd-ste100` to the communication they author. This includes short messages, reviews, task dispatches, handoffs and explanations of test results. It also includes messages between agents, because the user can read them.
 
-Update the shared skill trigger and the related guidance in `delivery-workflow` and `asd-ste100` so that they agree. Remove the current exemptions for brief conversation and routing notices. Keep the existing requirements to use the skill for documentation, policy and review work.
+Update the shared skill trigger and the related guidance in `delivery-workflow` and `asd-ste100` so that they agree. Remove the current exemptions for brief conversation, routing notices and exact-token prompts. Keep the existing requirements to use the skill for documentation, policy and review work. Code itself is not prose and is outside this communication requirement.
 
 ## Preserve meaning and evidence
 
