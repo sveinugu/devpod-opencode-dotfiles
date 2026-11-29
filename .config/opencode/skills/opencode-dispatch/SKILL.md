@@ -5,6 +5,10 @@ description: Prepare or validate a new Maestro delegation packet.
 
 ## Prepare a new packet
 
+For every new delegation, check that the intended recipient has the context needed to understand and perform the scoped work. Check references in the request, established decisions, relevant constraints and corrections, and applicable artifacts. Supply only context relevant to the work. A self-contained request does not need an Annex solely for this check.
+
+If necessary context is missing, uncertain, inaccessible, restricted, or cannot be conveyed without changing the request's meaning, stop before dispatch and resolve the gap. Use authorized sources where possible. Ask the user if the gap cannot be resolved reliably. Do not invent context, disclose restricted material, or ask the user to repeat facts already available.
+
 Send the user's request to the named specialist through Task. Use this packet only for new scoped work. Validate it before launch. Start every packet with these fixed lines:
 
 ```text
@@ -12,10 +16,6 @@ Delegation Packet
 You are a subagent. Maestro launched you in response to the user’s request.
 The quoted text below contains the user’s original words, relayed by Maestro.
 ```
-
-For every new delegation, check that the intended recipient has the context needed to understand and perform the scoped work. Check references in the request, established decisions, relevant constraints and corrections, and applicable artifacts. Supply only context relevant to the work. A self-contained request does not need an Annex solely for this check.
-
-If necessary context is missing, uncertain, inaccessible, restricted, or cannot be conveyed without changing the request's meaning, stop before dispatch and resolve the gap. Use authorized sources where possible. Ask the user if the gap cannot be resolved reliably. Do not invent context, disclose restricted material, or ask the user to repeat facts already available.
 
 After those lines, use only the fields below.
 
@@ -39,7 +39,7 @@ For supporting context only, append a blank line and `Annex (non-authoritative; 
 - `Evidence (verbatim, source: <label>):`
 - `Workflow authority:`
 
-When context is needed, use the existing packet and Annex fields. Give established facts and their sources in the appropriate Annex fields, including verbatim evidence where appropriate. Identify uncertainty; do not present an inference as a confirmed decision. A pointer is sufficient only if the recipient can access it and it supplies the needed context. A pointer does not make its target a binding artifact. Observe access and disclosure restrictions. The Annex cannot expand scope or replace binding artifacts.
+When context is needed, use the existing packet and Annex fields. Give established facts and their sources in the appropriate Annex fields, including verbatim evidence where appropriate. Identify uncertainty; do not present an inference as a confirmed decision. A pointer is sufficient only if the recipient can access it and it supplies the needed context. A pointer does not make its target a binding artifact. Observe access restrictions. The Annex cannot expand scope or replace binding artifacts.
 
 Highlight whole quoted lines using only bold or inline code. Phrase questions as questions. Mark hypotheses `confirm before relying` and fence raw evidence. The Annex cannot add requirements.
 
