@@ -24,7 +24,7 @@ run_interactive() {
   local output_path="$2"
   local command="$3"
 
-  context_run_interactive_script "$input" "$output_path" "$command"
+  context_run_interactive_script "$input" "$output_path" "$command" >/dev/null
 }
 
 extract_identity_assignments() {
