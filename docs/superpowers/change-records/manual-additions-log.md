@@ -576,6 +576,24 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: permit `vscode` to run one fixed root `rm` command on the shared temporary cleanup slot. Tests serialize cleanup and move one fixture into the slot before invoking the command.
 - rationale: remove test-created protected state without granting `agent` sudo access or allowing the command to target arbitrary paths.
 
+### 2026-11-29 · `857b26f` — mkcert in the development image
+
+- scope: `Dockerfile`
+- change: add the Debian `mkcert` package to the development image's installed packages.
+- rationale: make mkcert available in the image. The source change does not establish that an image was built or deployed, or that a local certificate authority was installed.
+
+### 2026-11-29 · `79ba722` — Agent access and retirement permission preflight
+
+- scope: `scripts/lib/install/materialize.sh`, `scripts/lib/managed-worktree-cleanup-mutation.sh`
+- change: when the agent runtime home exists and differs from the install home, grant the agent user access to installed global skill directories. Before removing a worktree and its branch, refuse if directory inspection fails or a directory is not writable and searchable.
+- rationale: preserve agent access to skill directories and prevent a retirement attempt when directory permissions would obstruct cleanup.
+
+### 2026-11-29 · `dea2c28` — Workflow commit tool description
+
+- scope: OpenCode plugin, plugin documentation and delivery gates; see the [workflow commit design](../specs/2026-11-26-workflow-commit-tool-description-design.md) and [plugin guide](../../../.config/opencode/plugins/README.md#workflow-commit-description).
+- change: the plugin replaces one exact sentence in the `bash` tool description to permit commits required by an approved workflow within the authorized scope and agent role. Amend, push and PR creation still require an explicit request. Missing or duplicate source text leaves the description unchanged and emits a diagnostic.
+- rationale: align the tool description with approved workflow authority without changing permissions. The guide describes discovery, delivery and rollback verification; the commit alone does not establish deployment or successful runtime delivery.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:
