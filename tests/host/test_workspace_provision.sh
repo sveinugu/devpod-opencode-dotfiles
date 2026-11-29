@@ -28,6 +28,15 @@ grep -F 'refresh-managed-direnv-trust.sh' "$script" >/dev/null || fail "provisio
 temp_root="$(context_resolve_temp_root_host)"
 tmpdir="$(context_make_test_tmpdir "$temp_root" 'test_workspace_provision')"
 trap 'rm -rf "$tmpdir"' EXIT
+refresh_log="$tmpdir/direnv-refresh.log"
+: > "$refresh_log"
+export HUB_TEST_DIRENV_REFRESH_LOG="$refresh_log"
+
+assert_direnv_refresh() {
+  local checkout="$1" workspace="$2" expected=''
+  expected="$(printf '%s\t%s\t%s' "$(cd "$checkout" && pwd -P)" "$workspace" '--allow')"
+  grep -Fx "$expected" "$refresh_log" >/dev/null || fail "direnv refresh did not run for $checkout"
+}
 
 make_source_repo_with_main() {
   local path="$1"
@@ -44,7 +53,14 @@ set -euo pipefail
 printf 'install-ran\n' > "$HOME/.workspace-install-ran"
 EOF
     chmod +x install.sh
-    git add install.sh
+    mkdir -p bin
+    cat > bin/allow-direnv-managed-worktrees <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\t%s\t%s\n' "$(pwd -P)" "${HUB_WORKSPACE_ROOT:?}" "$*" >> "${HUB_TEST_DIRENV_REFRESH_LOG:?}"
+EOF
+    chmod +x bin/allow-direnv-managed-worktrees
+    git add install.sh bin/allow-direnv-managed-worktrees
     git commit -m 'fixture main' >/dev/null 2>&1
   )
 }
@@ -98,6 +114,7 @@ main_branch="$(git -C "$workspace_root/main" rev-parse --abbrev-ref HEAD)"
 [ "$(git -C "$workspace_root/main" config --get "branch.main.merge" 2>/dev/null || true)" = "refs/heads/main" ] || fail "top-level main should set branch.main.merge=refs/heads/main"
 
 [ -f "$home_dir/.workspace-install-ran" ] || fail "main/install.sh was not invoked"
+assert_direnv_refresh "$workspace_root/main" "$workspace_root"
 
 [ -f "$home_dir/.local/state/workspace-tools/pyenv.installed" ] || fail "missing pyenv marker"
 
@@ -299,6 +316,7 @@ HOME="$home_branch_fetch" \
 bash "$script" >"$tmpdir/branch-fetch-followup.out"
 
 [ -f "$workspace_branch_fetch/work/feature/from-origin/BRANCH_FETCH_MARKER" ] || fail "provision should fetch and attach install branch created after first bootstrap"
+assert_direnv_refresh "$workspace_branch_fetch/work/feature/from-origin" "$workspace_branch_fetch"
 
 (
   cd "$source_branch_fetch"
@@ -341,6 +359,7 @@ HOME="$home_branch_fetch" \
 bash "$script" >"$tmpdir/branch-fetch-source-repo-followup.out"
 
 [ -f "$workspace_branch_fetch/work/feature/from-origin-after-origin-drift/ORIGIN_DRIFT_FETCH_MARKER" ] || fail "provision should fetch install branch from HUB_PROVISION_SOURCE even when origin remote drifts"
+assert_direnv_refresh "$workspace_branch_fetch/work/feature/from-origin-after-origin-drift" "$workspace_branch_fetch"
 
 branch_fetch_origin_url_after_drift="$(git --git-dir="$workspace_branch_fetch/.bare" remote get-url origin)"
 [ "$branch_fetch_origin_url_after_drift" = "$origin_override_ssh" ] || fail "provision should continue enforcing HUB_PROVISION_ORIGIN_URL after origin drift"

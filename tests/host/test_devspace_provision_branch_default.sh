@@ -28,6 +28,9 @@ trap 'rm -rf "$tmpdir"' EXIT
 source_repo="$tmpdir/source"
 workspace_root="$tmpdir/workspace"
 home_dir="$tmpdir/home"
+refresh_log="$tmpdir/direnv-refresh.log"
+: > "$refresh_log"
+export HUB_TEST_DIRENV_REFRESH_LOG="$refresh_log"
 
 mkdir -p "$source_repo" "$workspace_root" "$home_dir"
 git init "$source_repo" >/dev/null 2>&1
@@ -43,7 +46,14 @@ set -euo pipefail
 printf 'install-ran\n' > "$HOME/.workspace-install-ran"
 EOF
   chmod +x install.sh
-  git add install.sh
+  mkdir -p bin
+  cat > bin/allow-direnv-managed-worktrees <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\t%s\t%s\n' "$(pwd -P)" "${HUB_WORKSPACE_ROOT:?}" "$*" >> "${HUB_TEST_DIRENV_REFRESH_LOG:?}"
+EOF
+  chmod +x bin/allow-direnv-managed-worktrees
+  git add install.sh bin/allow-direnv-managed-worktrees
   git commit -m 'fixture main' >/dev/null 2>&1
 
   git checkout -b feature/env-override >/dev/null 2>&1
@@ -62,6 +72,8 @@ HUB_PROVISION_SOURCE="$source_repo" \
 
 [ -f "$workspace_root/work/feature/env-override/BRANCH_MARKER" ] || fail "env-based HUB_INSTALL_BRANCH override did not provision requested branch worktree"
 [ "$(git -C "$workspace_root/main" rev-parse --abbrev-ref HEAD)" = "main" ] || fail "main worktree must remain on main under HUB_INSTALL_BRANCH override"
+expected_refresh="$(printf '%s\t%s\t%s' "$(cd "$workspace_root/work/feature/env-override" && pwd -P)" "$workspace_root" '--allow')"
+grep -Fx "$expected_refresh" "$refresh_log" >/dev/null || fail "direnv refresh must use the selected install branch"
 
 
 printf 'PASS test_devspace_provision_branch_default\n'
