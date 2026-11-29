@@ -26,11 +26,16 @@ tty_fd=""
 
 emit_identity() {
   if [ -n "$github_user_name" ]; then
-    printf 'HUB_GITHUB_USER_NAME=%q\n' "$github_user_name"
+    emit_assignment HUB_GITHUB_USER_NAME "$github_user_name"
   fi
   if [ -n "$github_user_email" ]; then
-    printf 'HUB_GITHUB_USER_EMAIL=%q\n' "$github_user_email"
+    emit_assignment HUB_GITHUB_USER_EMAIL "$github_user_email"
   fi
+}
+
+emit_assignment() {
+  local escaped="${2//\'/\'\\\'\'}"
+  printf "%s='%s'\n" "$1" "$escaped"
 }
 
 read_global_identity() {
