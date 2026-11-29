@@ -14,7 +14,7 @@ Update the shared skill trigger and the related guidance in `delivery-workflow` 
 
 Use plain English without removing useful detail. Keep established technical terms when they are precise and understandable to a technically savvy audience.
 
-Preserve exact quotes, relayed requests, commands, code, identifiers, paths, protocol tokens and required formats. Do not rewrite raw test output or review evidence that must be relayed verbatim. Explain difficult output in agent-authored prose when useful, without changing the evidence or implying that an unrun test passed.
+Preserve exact quotes, relayed requests, commands, code, identifiers, paths, protocol tokens and required formats. Do not rewrite raw test output or review evidence that must be relayed verbatim. Explain difficult output in agent-authored prose when useful, without changing the evidence.
 
 This change does not alter workflow authority, role ownership, approval requirements or verification requirements. It does not require rewriting historical records or introducing a prose linter.
 
