@@ -5,6 +5,16 @@ managed_cleanup_remove_worktree_and_branch() {
   local bare_dir="${1:?bare_dir required}"
   local worktree_path="${2:?worktree_path required}"
   local branch="${3:?branch required}"
+  local inaccessible_dir=''
+
+  if ! inaccessible_dir="$(find "$worktree_path" -type d \( ! -writable -o ! -executable \) -print -quit)"; then
+    printf 'refused: unable to inspect worktree directory permissions\n' >&2
+    return 1
+  fi
+  if [ -n "$inaccessible_dir" ]; then
+    printf 'refused: worktree directory is not writable and searchable: %s\n' "$inaccessible_dir" >&2
+    return 1
+  fi
 
   git --git-dir="$bare_dir" worktree remove --force "$worktree_path" >/dev/null
   git --git-dir="$bare_dir" branch -D "$branch" >/dev/null

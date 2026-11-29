@@ -97,6 +97,9 @@ install_global_opencode_skill() {
     mkdir -p "$opencode_config_dir/skills"
     rm -rf "$global_skill_dir"
     cp -R "$staged_skill_dir" "$global_skill_dir"
+    if [ -d "${HUB_NONO_RUNTIME_HOME:-/home/agent}" ] && [ "${HUB_NONO_RUNTIME_HOME:-/home/agent}" != "$home_dir" ]; then
+      find "$global_skill_dir" -type d -exec setfacl -m "u:${HUB_NONO_AGENT_USER:-agent}:rwx" {} +
+    fi
   )
 }
 

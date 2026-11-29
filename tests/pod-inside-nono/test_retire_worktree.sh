@@ -333,4 +333,28 @@ cp "$tmpdir/install.env.saved" "$workspace_root/state/hub/etc/install.env"
 grep -F 'is the install branch checkout' "$tmpdir/install-branch-refusal.out" >/dev/null || fail 'retire-worktree should explain the install branch refusal'
 [ -d "$hub_merged_worktree" ] || fail 'refused install branch retirement must keep the worktree'
 
+# A removal blocked by permissions must leave the Git attachment intact, so
+# that the normal loss checks can run again after permissions are corrected.
+HUB_WORKSPACE_ROOT="$workspace_root" HOME="$home_dir" MANAGED_LANE_ID='lane-interrupted' bash "$new_worktree_script" --repo hub feature/interrupted >/dev/null
+interrupted_worktree="$workspace_root/work/feature/interrupted"
+locked_dir="$interrupted_worktree/.opencode/locked"
+mkdir -p "$locked_dir"
+printf 'generated fixture\n' > "$locked_dir/generated.txt"
+chmod 0555 "$locked_dir"
+set +e
+HUB_WORKSPACE_ROOT="$workspace_root" HOME="$home_dir" bash "$retire_script" --repo hub lane-interrupted >"$tmpdir/interrupted.out" 2>&1
+interrupted_rc="$?"
+set -e
+[ "$interrupted_rc" != '0' ] || fail 'removal of an unwritable generated directory should fail'
+[ -d "$locked_dir" ] || fail 'failed removal should leave the locked directory for retry'
+chmod 0755 "$locked_dir"
+git --git-dir="$workspace_root/.bare" worktree list --porcelain | grep -Fx "worktree $interrupted_worktree" >/dev/null || fail 'blocked removal must preserve the Git worktree attachment'
+
+HUB_WORKSPACE_ROOT="$workspace_root" HOME="$home_dir" bash "$retire_script" --repo hub lane-interrupted >"$tmpdir/interrupted-retry.out" 2>&1 || fail "retry should complete after permissions are corrected: $(cat "$tmpdir/interrupted-retry.out")"
+[ ! -e "$interrupted_worktree" ] || fail 'recovered retirement should remove the remaining worktree'
+if git --git-dir="$workspace_root/.bare" show-ref --verify --quiet refs/heads/feature/interrupted; then
+  fail 'recovered retirement should remove the branch'
+fi
+grep -F $'lane-interrupted\thub\tfeature/interrupted\t' "$hub_registry" | grep -F $'\tretired' >/dev/null || fail 'recovered retirement should mark the lane retired'
+
 printf 'PASS test_retire_worktree\n'

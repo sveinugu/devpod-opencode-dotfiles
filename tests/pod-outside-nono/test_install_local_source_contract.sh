@@ -354,6 +354,8 @@ mkdir -p "$workspace_reg/main/.config/nono/profiles" "$home_reg/.config/nono"
 mkdir -p "$agent_home_reg"
 touch "$home_reg/.oh-my-zsh/oh-my-zsh.sh"
 mkdir -p "$workspace_reg/main/.config/opencode/plugins" "$workspace_reg/main/.config/opencode/commands"
+mkdir -p "$workspace_reg/main/.config/opencode/skills"
+setfacl -d -m u:agent:rwx "$workspace_reg/main/.config/opencode/skills"
 
 printf 'export REG_ZSHRC=1\n' > "$workspace_reg/main/.zshrc"
 printf 'source "$HOME/.zshrc"\n' > "$workspace_reg/main/.zprofile"
@@ -408,6 +410,8 @@ fi
 if [ "${1:-}" = '-y' ] && [ "${2:-}" = 'skills' ] && [ "${3:-}" = 'add' ]; then
   skill_name="${4##*/}"
   mkdir -p "$PWD/.agents/skills/$skill_name"
+  mkdir -p "$PWD/.agents/skills/$skill_name/references"
+  chmod 0755 "$PWD/.agents/skills/$skill_name" "$PWD/.agents/skills/$skill_name/references"
   printf 'name: %s\n' "$skill_name" > "$PWD/.agents/skills/$skill_name/SKILL.md"
 fi
 exit 0
@@ -479,6 +483,17 @@ for skill_name in pragmatic-programmer clean-code; do
     printf 'did not expect %s in project-local skills\n' "$skill_name" >&2
     exit 1
   }
+  for skill_dir in "$workspace_reg/main/.config/opencode/skills/$skill_name" "$workspace_reg/main/.config/opencode/skills/$skill_name/references"; do
+    acl="$(getfacl -cp "$skill_dir")"
+    printf '%s\n' "$acl" | grep -Eq '^user:agent:rwx([[:space:]]|$)' || {
+      printf 'expected agent ACL on installed skill directory: %s\n' "$skill_dir" >&2
+      exit 1
+    }
+    printf '%s\n' "$acl" | grep -Eq '^mask:[^:]*:[r-]w[x-]$' || {
+      printf 'agent must retain effective write access to installed skill directory: %s\n' "$skill_dir" >&2
+      exit 1
+    }
+  done
 done
 
 resolved_agent_opencode="$(readlink -f "$agent_home_reg/.config/opencode")"
