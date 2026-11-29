@@ -30,6 +30,15 @@ gate_configure_temp_root() {
   export TMPDIR="$TEMP"
 }
 
+# Prepare the narrow app paths before nono resolves its existing-path grants.
+gate_prepare_app_directories() {
+  local home="$gate_tmp/home"
+  local paths=("$home/.opencode" "$home/.cache/opencode" "$home/.config/opencode"
+    "$home/.local/share/opencode" "$home/.local/share/opentui" "$home/.local/state/opencode")
+  mkdir -p "${paths[@]}"
+  chmod 0777 "${paths[@]}"
+}
+
 # gate_setup <test name> <hold seconds>: hold > 0 makes each header request
 # keep a process with the session alive for that long, so isolation scans are
 # deterministic. The held process then runs the deployed header helper.
@@ -69,6 +78,7 @@ gate_setup() {
   chmod 0777 "$gate_tmp/work" "$gate_tmp/results" "$gate_tmp/home" "$gate_tmp/home/.config" "$gate_tmp/home/.cache" \
     "$gate_tmp/home/.local" "$gate_tmp/home/.local/share" "$gate_tmp/home/.local/state"
   chmod 0755 "$gate_tmp/bin" "$gate_tmp/fixture" "$gate_tmp/fixture/profiles"
+  gate_prepare_app_directories
 
   # The deployed agent pack keeps its ownership and lockfile. The test only
   # links to it; it must not install, update, or modify the agent's pack.

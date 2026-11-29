@@ -107,6 +107,7 @@ case "$context" in
       tests/pod-inside-nono/test_nono_profile_layout.sh
       tests/pod-inside-nono/test_nono_profile_generator_contract.sh
       tests/pod-inside-nono/test_chatgpt_header_helper_contract.sh
+      tests/pod-inside-nono/test_chatgpt_gate_fixture_home.sh
       tests/pod-inside-nono/test_opencode_chatgpt_launch_contract.sh
       tests/pod-inside-nono/test_provider_login_contract.sh
       tests/pod-inside-nono/test_nono_identity_integration_contract.sh
