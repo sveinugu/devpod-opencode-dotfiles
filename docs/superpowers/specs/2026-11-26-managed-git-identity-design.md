@@ -16,8 +16,8 @@ The user reported that Omnipy's child-local identity override has already been r
 
 ## Design
 
-- Provision the selected host name and email as global Git defaults for both the human and agent environments. Verify the effective configuration in each environment; do not assume they share a home directory or configuration file.
-- Preserve unrelated global settings and existing local overrides. New managed children must not receive copied local identity entries by default. Repository-local identity continues to take precedence over global identity.
+- Provision the selected host name and email as global Git defaults for both the human and agent environments. Verify the effective configuration in each environment; do not assume they share a home directory or configuration file. Provisioning must not write hub-local name or email entries, including on repeated runs.
+- Preserve unrelated global settings and existing managed-child local overrides. The hub-local identity migration is the exception described below. New managed children must not receive copied local identity entries by default. Repository-local identity continues to take precedence over global identity.
 - Migrate the hub away from its local identity only after the intended global values have been verified in both environments and the hub's local override has been identified. Remove the hub-local name and email so they no longer mask the global defaults; then verify the hub's effective identity. Preserve unrelated hub configuration. Do not propagate the observed malformed value.
 - Report existing managed-child local name and email entries for user review. The report is read-only and identifies each affected child and value. Identify managed children safely; report invalid or ambiguous repositories without modifying unrelated configuration.
 - Child-local removal is a one-off manual operation by the user, only after review. Provisioning and repair must not remove or replace those entries. Do not add an automated child-removal command as part of this design.
@@ -30,9 +30,13 @@ The user reported that Omnipy's child-local identity override has already been r
 3. Both environments resolve the intended global name and email. Unrelated global settings remain intact. Missing identity fields do not cause the hub-local identity to be removed prematurely.
 4. After verified hub migration, the hub resolves the intended global identity without local name or email entries. New managed children inherit the global identity without copied local identity entries. An intentional local override still takes precedence.
 5. The child report shows existing local fields and values without changing them. Provision and repair preserve child-local overrides. Invalid or ambiguous managed children are reported without changing unrelated repositories.
-6. Repeated provisioning is safe for unrelated configuration and does not silently remove child-local identity values.
+6. After hub migration, repeated provisioning does not recreate hub-local name or email entries, and the hub still resolves the intended global identity. It is safe for unrelated configuration and does not silently remove child-local identity values.
 
 Use behavioral tests at the appropriate host, pod-inside-nono, or DevSpace boundary. Run each check only in its designated context. Ask the user to run checks or live changes that require a host, outside-nono, or vscode context that the agent cannot access. Distinguish user-supplied evidence from agent-run checks.
+
+## Open question for planning
+
+Who performs the live hub-local identity removal after global identity verification: the user manually, or an agent in an authorized execution context? The decision for manual child-local removal does not resolve this question.
 
 ## User Check-in
 
