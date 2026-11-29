@@ -12,6 +12,8 @@ set -euo pipefail
 raw_opencode_binary="${OPENCODE_RAW_BINARY:-/usr/local/bin/opencode-raw}"
 login_root="${TMPDIR:-/tmp}"
 login_prefix='provider-login.'
+script_path="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/$(basename "${BASH_SOURCE[0]}")"
+supervisor="${script_path%/*}/provider-login-supervisor.py"
 
 fail() {
   printf 'refused: %s\n' "$1" >&2
@@ -51,6 +53,7 @@ import signal
 import struct
 import sys
 import termios
+import time
 
 argv = [sys.argv[1], 'auth', 'login', '--provider', 'github-copilot', '--method', 'Login with GitHub Copilot']
 signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
@@ -60,17 +63,29 @@ if pid == 0:
     signal.pthread_sigmask(signal.SIG_UNBLOCK, signals)
     os.execv(argv[0], argv)
 
+def signal_group():
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+
+def wait_group():
+    while True:
+        try:
+            os.killpg(pid, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.05)
+
 def stop_login(signum, _frame):
     for sig in signals:
         signal.signal(sig, signal.SIG_IGN)
-    try:
-        os.kill(pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pass
+    signal_group()
     try:
         os.waitpid(pid, 0)
     except ChildProcessError:
         pass
+    wait_group()
     os.close(fd)
     sys.exit(128 + signum)
 
@@ -101,7 +116,9 @@ while True:
         if 'SelectGitHubdeploymenttype' in seen:
             os.write(fd, b'\r')
             answered = True
+signal_group()
 _, status = os.waitpid(pid, 0)
+wait_group()
 sys.exit(os.waitstatus_to_exitcode(status))
 PY
 }
@@ -116,6 +133,11 @@ case "$step" in
     printf '%s\n' "$dir"
     ;;
   login)
+    require_provider "${1:-}"
+    require_login_dir "${2:-}"
+    exec python3 -I "$supervisor" login "$2" "$script_path" "$1"
+    ;;
+  _run)
     require_provider "${1:-}"
     require_login_dir "${2:-}"
     dir="$2"
@@ -195,7 +217,7 @@ PY
     ;;
   cleanup)
     require_login_dir "${1:-}"
-    rm -rf -- "$1"
+    exec python3 -I "$supervisor" cleanup "$1"
     ;;
   *)
     fail "unsupported step: $step"

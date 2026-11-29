@@ -92,9 +92,9 @@ def main():
             try:
                 code, _ = run(['--', remote, 'cleanup', login_dir], quiet=True)
                 if code != 0:
-                    print(f'warning: could not remove {login_dir} in the pod; remove it by hand', file=sys.stderr)
+                    print(f'warning: could not remove {login_dir} in the pod safely; confirm the login has stopped before removing it by hand', file=sys.stderr)
             except OSError:
-                print(f'warning: could not remove {login_dir} in the pod; remove it by hand', file=sys.stderr)
+                print(f'warning: could not remove {login_dir} in the pod safely; confirm the login has stopped before removing it by hand', file=sys.stderr)
         if status == 0:
             sys.stdout.buffer.write(result)
         sys.stdout.buffer.write(f'\n{status_marker}{status}\n'.encode())

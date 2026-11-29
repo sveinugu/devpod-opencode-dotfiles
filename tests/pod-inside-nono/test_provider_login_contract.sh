@@ -6,7 +6,8 @@ set -euo pipefail
 # - kubectl: a real Secret patch and pod exec are out of scope for automated
 #   tests. The fake runs `exec ... -- <command>` locally, so the real pod-side
 #   steps run, and it records every other call with its standard input, so the
-#   test can check exactly what would reach the cluster.
+#   test can check exactly what would reach the cluster. Interrupted logins
+#   run in a separate session so stopping the fake client does not stop them.
 # - opencode-raw: a real login needs a real account. The fake writes an
 #   auth.json in the shape OpenCode 1.19.6 uses. Gate R1 checks the real shape.
 #   For Copilot it asks the deployment-type question first, so the pseudo-
@@ -30,7 +31,7 @@ command="$repo_root/ops/provider-login"
 temp_root="$(context_resolve_temp_root_workspace_or_fail 'test_provider_login_contract')"
 tmp_root="$(context_make_test_tmpdir "$temp_root" 'test_provider_login_contract')"
 check_pid=''
-trap '[ -z "$check_pid" ] || kill "$check_pid" 2>/dev/null; rm -rf "$tmp_root"' EXIT
+trap '[ ! -s "$tmp_root/logs/login_pid" ] || kill -TERM "$(cat "$tmp_root/logs/login_pid")" 2>/dev/null || true; [ ! -s "$tmp_root/logs/remote_pid" ] || kill -TERM -- "-$(cat "$tmp_root/logs/remote_pid")" 2>/dev/null || true; [ -z "$check_pid" ] || kill "$check_pid" 2>/dev/null || true; rm -rf "$tmp_root"' EXIT
 
 mock_bin="$tmp_root/mock-bin"
 logs="$tmp_root/logs"
@@ -76,6 +77,13 @@ if [ "${1:-}" = exec ]; then
     extracted="$("$@")"
     printf '%s\ninvalid trailing output\n' "$extracted"
     exit 0
+  fi
+  if [ "${MOCK_INDEPENDENT_LOGIN:-}" = yes ] && [ "${2:-}" = login ]; then
+    setsid "$@" &
+    remote_pid=$!
+    printf '%s\n' "$remote_pid" >"$MOCK_LOGS/remote_pid"
+    wait "$remote_pid"
+    exit $?
   fi
   exec "$@"
 fi
@@ -326,7 +334,7 @@ interrupt_login() {
   local pid login_pid status=0
   rm -rf "$logs" && mkdir -p "$logs"
   set -m
-  env "${run_env[@]}" MOCK_LOGIN=wait bash "$command" "$login_provider" </dev/null >"$tmp_root/out" 2>&1 &
+  env "${run_env[@]}" MOCK_LOGIN=wait MOCK_INDEPENDENT_LOGIN=yes bash "$command" "$login_provider" </dev/null >"$tmp_root/out" 2>&1 &
   pid=$!
   set +m
   for _ in $(seq 1 100); do [ -e "$logs/login_started" ] && break; sleep 0.05; done
@@ -359,6 +367,26 @@ for login_provider in chatgpt copilot; do
     interrupt_login "$login_provider" "$login_signal" parent
   done
 done
+
+# If the pod supervisor dies, cleanup must not remove files while the login
+# might still be running. This uses only synthetic credentials and processes.
+rm -rf "$logs" && mkdir -p "$logs"
+env "${run_env[@]}" MOCK_LOGIN=wait MOCK_INDEPENDENT_LOGIN=yes bash "$command" chatgpt </dev/null >"$tmp_root/out" 2>&1 &
+pid=$!
+for _ in $(seq 1 100); do [ -s "$logs/remote_pid" ] && [ -s "$logs/login_pid" ] && break; sleep 0.05; done
+[ -s "$logs/remote_pid" ] && [ -s "$logs/login_pid" ] || { kill "$pid" 2>/dev/null || true; fail 'supervisor failure: login did not start'; }
+login_pid="$(cat "$logs/login_pid")"
+kill -KILL "$(cat "$logs/remote_pid")"
+status=0
+wait "$pid" || status=$?
+[ "$status" != 0 ] || fail 'supervisor failure: login must fail'
+kill -0 "$login_pid" 2>/dev/null || fail 'supervisor failure: test requires the remote login to remain alive'
+[ -n "$(ls -A "$pod_tmp")" ] || fail 'supervisor failure: unconfirmed login directory must be retained'
+grep -F 'could not remove' "$tmp_root/out" >/dev/null || fail 'supervisor failure: retained directory must be reported'
+grep -F 'confirm the login has stopped' "$tmp_root/out" >/dev/null || fail 'supervisor failure: warning must not advise unsafe cleanup'
+[ -z "$(patches)" ] || fail 'supervisor failure: the Secret must not change'
+kill -TERM "$login_pid" 2>/dev/null || true
+rm -rf "$pod_tmp"/*
 
 # A parent-only TERM during pod setup or extraction must stop kubectl and clean up.
 for pending_step in prepare extract; do
