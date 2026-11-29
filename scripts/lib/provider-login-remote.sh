@@ -135,7 +135,7 @@ case "$step" in
   login)
     require_provider "${1:-}"
     require_login_dir "${2:-}"
-    exec python3 -I "$supervisor" login "$2" "$script_path" "$1"
+    exec python3 -I "$supervisor" relay "$2" "$script_path" "$1"
     ;;
   _run)
     require_provider "${1:-}"

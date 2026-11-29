@@ -368,6 +368,24 @@ for login_provider in chatgpt copilot; do
   done
 done
 
+# Losing the remote exec process must still cancel the separately running login.
+rm -rf "$logs" && mkdir -p "$logs"
+env "${run_env[@]}" MOCK_LOGIN=wait MOCK_INDEPENDENT_LOGIN=yes bash "$command" chatgpt </dev/null >"$tmp_root/out" 2>&1 &
+pid=$!
+for _ in $(seq 1 100); do [ -s "$logs/remote_pid" ] && [ -s "$logs/login_pid" ] && break; sleep 0.05; done
+[ -s "$logs/remote_pid" ] && [ -s "$logs/login_pid" ] || { kill "$pid" 2>/dev/null || true; fail 'remote exec loss: login did not start'; }
+login_pid="$(cat "$logs/login_pid")"
+kill -KILL "$(cat "$logs/remote_pid")"
+status=0
+wait "$pid" || status=$?
+[ "$status" != 0 ] || fail 'remote exec loss: login must fail'
+if kill -0 "$login_pid" 2>/dev/null; then
+  kill -TERM "$login_pid" 2>/dev/null || true
+  fail 'remote exec loss: remote login survived the exec process'
+fi
+[ -z "$(patches)" ] || fail 'remote exec loss: the Secret must not change'
+assert_clean 'remote exec loss'
+
 # If the pod supervisor dies, cleanup must not remove files while the login
 # might still be running. This uses only synthetic credentials and processes.
 rm -rf "$logs" && mkdir -p "$logs"
@@ -376,7 +394,10 @@ pid=$!
 for _ in $(seq 1 100); do [ -s "$logs/remote_pid" ] && [ -s "$logs/login_pid" ] && break; sleep 0.05; done
 [ -s "$logs/remote_pid" ] && [ -s "$logs/login_pid" ] || { kill "$pid" 2>/dev/null || true; fail 'supervisor failure: login did not start'; }
 login_pid="$(cat "$logs/login_pid")"
-kill -KILL "$(cat "$logs/remote_pid")"
+remote_pid="$(cat "$logs/remote_pid")"
+read -r supervisor_pid _ < "/proc/$remote_pid/task/$remote_pid/children" || true
+[ -n "$supervisor_pid" ] || fail 'supervisor failure: supervisor not found'
+kill -KILL "$supervisor_pid"
 status=0
 wait "$pid" || status=$?
 [ "$status" != 0 ] || fail 'supervisor failure: login must fail'

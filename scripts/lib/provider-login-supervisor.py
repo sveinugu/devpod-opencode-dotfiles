@@ -50,6 +50,13 @@ def group_exists(pid):
         return False
 
 
+def relay(path, script, provider):
+    return subprocess.call(
+        [sys.executable, __file__, 'login', path, script, provider],
+        start_new_session=True,
+    )
+
+
 def login(path, script, provider):
     dir_fd = directory(path)
     lock = lock_file(dir_fd)
@@ -130,6 +137,8 @@ def cleanup(path):
 
 def main():
     try:
+        if len(sys.argv) == 5 and sys.argv[1] == 'relay':
+            return relay(*sys.argv[2:])
         if len(sys.argv) == 5 and sys.argv[1] == 'login':
             return login(*sys.argv[2:])
         if len(sys.argv) == 3 and sys.argv[1] == 'cleanup':
