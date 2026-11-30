@@ -211,8 +211,12 @@ identity_gh_email="$(git --git-dir="$workspace_identity_gh/.bare" config --local
 workspace_identity_env="$tmpdir/workspace-identity-env"
 home_identity_env="$tmpdir/home-identity-env"
 source_identity_env="$tmpdir/source-identity-env"
-mkdir -p "$workspace_identity_env" "$home_identity_env"
+home_identity_agent="$tmpdir/home-identity-agent"
+mkdir -p "$workspace_identity_env" "$home_identity_env" "$home_identity_agent"
 make_source_repo_with_main "$source_identity_env"
+git config --file "$home_identity_env/.gitconfig" core.editor 'human-editor'
+git config --file "$home_identity_agent/.gitconfig" user.name 'Agent User'
+git config --file "$home_identity_agent/.gitconfig" user.email 'agent@example.test'
 
 HUB_WORKSPACE_ROOT="$workspace_identity_env" \
 HUB_PROVISION_SOURCE="$source_identity_env" \
@@ -222,12 +226,16 @@ HUB_INSTALL_BRANCH='main' \
 HUB_PYENV_INSTALL_COMMAND=":" \
 HUB_OPENCODE_INSTALL_COMMAND=":" \
 HOME="$home_identity_env" \
+GIT_CONFIG_GLOBAL="$home_identity_env/.gitconfig" \
 bash "$script" >"$tmpdir/identity-env.out"
 
-identity_env_name="$(git --git-dir="$workspace_identity_env/.bare" config --get user.name || true)"
-identity_env_email="$(git --git-dir="$workspace_identity_env/.bare" config --get user.email || true)"
-[ "$identity_env_name" = "Env User" ] || fail "provision should honor explicit HUB_GITHUB_USER_NAME"
-[ "$identity_env_email" = "env-user@example.com" ] || fail "provision should honor explicit HUB_GITHUB_USER_EMAIL"
+[ "$(git config --file "$home_identity_env/.gitconfig" --get user.name || true)" = 'Env User' ] || fail "provision should write the selected human-global name"
+[ "$(git config --file "$home_identity_env/.gitconfig" --get user.email || true)" = 'env-user@example.com' ] || fail "provision should write the selected human-global email"
+[ "$(git config --file "$home_identity_env/.gitconfig" --get core.editor)" = 'human-editor' ] || fail "provision should preserve unrelated human-global settings"
+! git --git-dir="$workspace_identity_env/.bare" config --local --get user.name >/dev/null || fail "fresh hub should not have a local name"
+! git --git-dir="$workspace_identity_env/.bare" config --local --get user.email >/dev/null || fail "fresh hub should not have a local email"
+[ "$(git config --file "$home_identity_agent/.gitconfig" --get user.name)" = 'Agent User' ] || fail "provision should not change the agent-global name"
+[ "$(git config --file "$home_identity_agent/.gitconfig" --get user.email)" = 'agent@example.test' ] || fail "provision should not change the agent-global email"
 
 workspace_identity_partial_env="$tmpdir/workspace-identity-partial-env"
 home_identity_partial_env="$tmpdir/home-identity-partial-env"
