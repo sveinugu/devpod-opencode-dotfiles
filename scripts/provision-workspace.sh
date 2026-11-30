@@ -105,6 +105,10 @@ configure_git_identity() {
   local github_user_name="${HUB_GITHUB_USER_NAME:-}"
   local github_user_email="${HUB_GITHUB_USER_EMAIL:-}"
 
+  if [ -z "$github_user_name" ] || [ -z "$github_user_email" ]; then
+    printf 'warning: incomplete Git identity selection; verify name and email before migration\n' >&2
+  fi
+
   if [ -n "$github_user_name" ]; then
     git config --global user.name "$github_user_name"
   fi
