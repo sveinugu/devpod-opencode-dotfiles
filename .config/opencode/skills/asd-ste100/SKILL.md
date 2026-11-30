@@ -1,6 +1,6 @@
 ---
 name: asd-ste100
-description: Write clear technical documentation, policy, specifications, plans, agent instructions and review outputs with STE-inspired English while preserving meaning. Use also for responses to review and explicit STE or plain-language rewrites.
+description: Write clear agent communication, technical documentation, policy, specifications, plans, agent instructions and reviews with STE-inspired English while preserving meaning. Use also for responses to review and explicit STE or plain-language rewrites.
 license: MIT
 metadata:
   upstream: danyuchn/asd-ste100-skill
@@ -9,7 +9,7 @@ metadata:
 
 # Technical writing and review
 
-Make instructions and explanations easy to understand on one reading. Apply this skill to the prose you author within the requested scope. Routine coding, routing and brief conversation do not require a separate style pass. Do not rewrite historical records or surrounding documents merely because you loaded this skill.
+Make instructions and explanations easy to understand on one reading. Apply this skill to all communication you author for users or other agents, including brief messages and routing. Code itself is outside this prose rule; messages about code are in scope. Preserve exact content and required formats, and do not add prose where a protocol forbids it. Do not rewrite historical records or surrounding documents merely because you loaded this skill.
 
 This skill uses STE-inspired guidance without the official dictionary or formal compliance claims. Do not fetch, bundle or use that dictionary. See [source and adaptation notes](references/provenance.md) for provenance and licensing.
 

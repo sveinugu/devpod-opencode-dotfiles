@@ -57,4 +57,4 @@ The [implementation procedure](references/implementation.md) owns TDD, prototype
 
 ## Technical writing and review outputs
 
-Follow the shared `asd-ste100` triggers for documentation, policy, specs, plans, agent instructions, review outputs and responses. Routine coding, routing and brief conversation do not require loading it solely for style. It supports wording within the existing precedence and does not change role ownership.
+Follow the shared `asd-ste100` triggers in [working agreements](../../AGENTS.md) for authored communication, documentation, policy and review. The skill supports wording within the existing precedence and does not change role ownership.

@@ -38,7 +38,7 @@ Skill triggers:
 - Before scoped authoring, dispatch or branch operations in a managed hub, load `managed-worktrees`. Work from the verified checkout.
 - For design, planning, implementation and review, load `delivery-workflow`, `using-superpowers` and the Superpowers skill for your role. Before handoff, use `verification-before-completion`.
 - All agents must load `pragmatic-programmer` and `karpathy-guidelines`, including for design and planning. For coding, refactoring and code review, also load `clean-code`.
-- When authoring or substantially revising technical documentation, specifications, plans or agent instructions, or making any policy change, load `asd-ste100`. Also load it when writing review outputs, responses to review or substantive user-facing explanations. Brief routing notices and exact-token prompts are exempt from the explanation trigger unless another trigger applies. Apply it to your own prose. Preserve quoted material and required formats.
+- Load and apply `asd-ste100` to all communication you author for users or other agents, including brief messages, routing notices, exact-token prompts, review outputs and responses to review. Also load it when authoring or substantially revising technical documentation, specifications, plans or agent instructions, or making any policy change. Code itself is outside this prose rule; messages about code are in scope. Preserve quoted material, exact tokens and required formats. Do not add prose where a protocol forbids it.
 
 Within user instructions, repository policy and approved scope, skill precedence is:
 
