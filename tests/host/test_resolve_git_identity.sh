@@ -19,6 +19,16 @@ temp_root="$(context_resolve_temp_root_host)"
 tmpdir="$(context_make_test_tmpdir "$temp_root" 'test_resolve_git_identity')"
 trap 'rm -rf "$tmpdir"' EXIT
 
+mkdir -p "$tmpdir/bin"
+cat > "$tmpdir/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+printf 'invoked\n' >> "$GH_IDENTITY_SENTINEL"
+exit 1
+EOF
+chmod +x "$tmpdir/bin/gh"
+export GH_IDENTITY_SENTINEL="$tmpdir/gh-invocations"
+export PATH="$tmpdir/bin:$PATH"
+
 run_interactive() {
   local input="$1"
   local output_path="$2"
@@ -88,7 +98,7 @@ HUB_GITHUB_USER_EMAIL="$(printf '%s' "${HUB_GITHUB_USER_EMAIL:-}" | tr -d '\r')"
 [ "${HUB_GITHUB_USER_EMAIL:-}" = 'manual@example.com' ] || fail "manual fallback should emit entered user.email"
 
 run_interactive 'n\ny\nSubshell User\nsubshell@example.com\n' "$tmpdir/subshell.out" \
-  "env HOME=\"$home_manual\" sh -lc \"identity_output=\\\$(bash '$script_path'); printf '%s\\n' \\\"\\\$identity_output\\\"\""
+  "env HOME=\"$home_manual\" sh -lc \"identity_output=\\\$(env PATH='$PATH' bash '$script_path'); printf '%s\\n' \\\"\\\$identity_output\\\"\""
 eval "$(extract_identity_assignments "$tmpdir/subshell.out")"
 HUB_GITHUB_USER_NAME="$(printf '%s' "${HUB_GITHUB_USER_NAME:-}" | tr -d '\r')"
 HUB_GITHUB_USER_EMAIL="$(printf '%s' "${HUB_GITHUB_USER_EMAIL:-}" | tr -d '\r')"
@@ -96,7 +106,7 @@ HUB_GITHUB_USER_EMAIL="$(printf '%s' "${HUB_GITHUB_USER_EMAIL:-}" | tr -d '\r')"
 [ "${HUB_GITHUB_USER_EMAIL:-}" = 'subshell@example.com' ] || fail "interactive command substitution should still prompt for user.email"
 
 run_interactive 'n\ny\nTTY Prompt User\ntty-prompt@example.com\n' "$tmpdir/subshell-stderr.out" \
-  "env HOME=\"$home_manual\" sh -lc \"identity_output=\\\$(bash '$script_path' 2>'$tmpdir/subshell.stderr'); printf '%s\\n' \\\"\\\$identity_output\\\"\""
+  "env HOME=\"$home_manual\" sh -lc \"identity_output=\\\$(env PATH='$PATH' bash '$script_path' 2>'$tmpdir/subshell.stderr'); printf '%s\\n' \\\"\\\$identity_output\\\"\""
 eval "$(extract_identity_assignments "$tmpdir/subshell-stderr.out")"
 HUB_GITHUB_USER_NAME="$(printf '%s' "${HUB_GITHUB_USER_NAME:-}" | tr -d '\r')"
 HUB_GITHUB_USER_EMAIL="$(printf '%s' "${HUB_GITHUB_USER_EMAIL:-}" | tr -d '\r')"
@@ -114,5 +124,7 @@ identity_no_prompts_output="$(HOME="$home_manual" bash "$script_path" --no-promp
 if [ -n "$identity_no_prompts_output" ]; then
   fail "--no-prompts without env overrides should emit no identity assignments"
 fi
+
+[ ! -e "$GH_IDENTITY_SENTINEL" ] || fail "resolver should not invoke gh for identity"
 
 printf 'PASS test_resolve_git_identity\n'

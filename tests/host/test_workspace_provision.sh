@@ -283,6 +283,27 @@ git --git-dir="$workspace_identity_env/.bare" config --local user.name 'Existing
 git --git-dir="$workspace_identity_env/.bare" config --local user.email 'hub@example.test'
 git --git-dir="$workspace_identity_env/.bare" config --local core.editor 'hub-editor'
 
+for attempt in first repeat; do
+  HUB_WORKSPACE_ROOT="$workspace_identity_env" \
+  HUB_PROVISION_SOURCE="$source_identity_env" \
+  HUB_GITHUB_USER_NAME='Updated User' \
+  HUB_GITHUB_USER_EMAIL='updated@example.test' \
+  HUB_INSTALL_BRANCH='main' \
+  HUB_PYENV_INSTALL_COMMAND=':' \
+  HOME="$home_identity_env" \
+  GIT_CONFIG_GLOBAL="$home_identity_env/.gitconfig" \
+  bash "$script" >"$tmpdir/identity-existing-$attempt.out" 2>&1
+
+  [ "$(git config --file "$home_identity_env/.gitconfig" --get user.name)" = 'Updated User' ] || fail "repeated provision should update the human-global name"
+  [ "$(git config --file "$home_identity_env/.gitconfig" --get user.email)" = 'updated@example.test' ] || fail "repeated provision should update the human-global email"
+  [ "$(git config --file "$home_identity_env/.gitconfig" --get core.editor)" = 'human-editor' ] || fail "repeated provision should preserve human-global settings"
+  [ "$(git --git-dir="$workspace_identity_env/.bare" config --local --get user.name)" = 'Existing Hub User' ] || fail "repeated provision should preserve the hub-local name"
+  [ "$(git --git-dir="$workspace_identity_env/.bare" config --local --get user.email)" = 'hub@example.test' ] || fail "repeated provision should preserve the hub-local email"
+  [ "$(git --git-dir="$workspace_identity_env/.bare" config --local --get core.editor)" = 'hub-editor' ] || fail "repeated provision should preserve hub-local settings"
+  [ "$(git config --file "$home_identity_agent/.gitconfig" --get user.name)" = 'Agent User' ] || fail "repeated provision should preserve the agent-global name"
+  [ "$(git config --file "$home_identity_agent/.gitconfig" --get user.email)" = 'agent@example.test' ] || fail "repeated provision should preserve the agent-global email"
+done
+
 for missing_case in name email both; do
   case "$missing_case" in
     name) selected_name='' selected_email='selected@example.test' ;;
