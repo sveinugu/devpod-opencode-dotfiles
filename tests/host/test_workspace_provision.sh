@@ -27,7 +27,16 @@ grep -F 'refresh-managed-direnv-trust.sh' "$script" >/dev/null || fail "provisio
 
 temp_root="$(context_resolve_temp_root_host)"
 tmpdir="$(context_make_test_tmpdir "$temp_root" 'test_workspace_provision')"
-trap 'rm -rf "$tmpdir"' EXIT
+exec 3>&1 4>&2
+exec >"$tmpdir/test-output.log" 2>&1
+finish() {
+  local result="$?"
+  if [ "$result" -ne 0 ]; then
+    cat "$tmpdir/test-output.log" >&4
+  fi
+  rm -rf "$tmpdir"
+}
+trap finish EXIT
 refresh_log="$tmpdir/direnv-refresh.log"
 : > "$refresh_log"
 export HUB_TEST_DIRENV_REFRESH_LOG="$refresh_log"
@@ -500,4 +509,4 @@ fi
 
 grep -F 'refused: existing main path is detached or invalid' "$tmpdir/detached.out" >/dev/null || fail "missing detached main refusal message"
 
-printf 'PASS test_workspace_provision\n'
+printf 'PASS test_workspace_provision\n' >&3
