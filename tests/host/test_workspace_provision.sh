@@ -260,12 +260,15 @@ HUB_INSTALL_BRANCH='main' \
 HUB_PYENV_INSTALL_COMMAND=":" \
 HUB_OPENCODE_INSTALL_COMMAND=":" \
 HOME="$home_identity_partial_env" \
+GIT_CONFIG_GLOBAL="$home_identity_partial_env/.gitconfig" \
 bash "$script" >"$tmpdir/identity-partial-env.out"
 
-identity_partial_env_name="$(git --git-dir="$workspace_identity_partial_env/.bare" config --local --get user.name || true)"
-identity_partial_env_email="$(git --git-dir="$workspace_identity_partial_env/.bare" config --local --get user.email || true)"
-[ "$identity_partial_env_name" = "Partial Env User" ] || fail "provision should honor HUB_GITHUB_USER_NAME even when HUB_GITHUB_USER_EMAIL is unset"
-[ -z "$identity_partial_env_email" ] || fail "provision should leave user.email unset when only HUB_GITHUB_USER_NAME is provided and gh is unavailable"
+identity_partial_env_name="$(git config --file "$home_identity_partial_env/.gitconfig" --get user.name || true)"
+identity_partial_env_email="$(git config --file "$home_identity_partial_env/.gitconfig" --get user.email || true)"
+[ "$identity_partial_env_name" = "Partial Env User" ] || fail "provision should write the provided human-global name"
+[ -z "$identity_partial_env_email" ] || fail "provision should not invent a human-global email"
+! git --git-dir="$workspace_identity_partial_env/.bare" config --local --get user.name >/dev/null || fail "partial input should not write a hub-local name"
+! git --git-dir="$workspace_identity_partial_env/.bare" config --local --get user.email >/dev/null || fail "partial input should not write a hub-local email"
 
 workspace_tools_fail="$tmpdir/workspace-tools-fail"
 home_tools_fail="$tmpdir/home-tools-fail"

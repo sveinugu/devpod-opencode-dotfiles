@@ -102,16 +102,15 @@ worktree_is_clean_for_ff() {
 }
 
 configure_git_identity() {
-  local bare_dir="$1"
   local github_user_name="${HUB_GITHUB_USER_NAME:-}"
   local github_user_email="${HUB_GITHUB_USER_EMAIL:-}"
 
   if [ -n "$github_user_name" ]; then
-    git --git-dir="$bare_dir" config user.name "$github_user_name"
+    git config --global user.name "$github_user_name"
   fi
 
   if [ -n "$github_user_email" ]; then
-    git --git-dir="$bare_dir" config user.email "$github_user_email"
+    git config --global user.email "$github_user_email"
   fi
 }
 
@@ -144,7 +143,7 @@ else
   git --git-dir="$workspace_root/.bare" remote add origin "$origin_repo"
 fi
 
-configure_git_identity "$workspace_root/.bare"
+configure_git_identity
 
 if ! GIT_TERMINAL_PROMPT=0 \
     GIT_ASKPASS=/bin/false \
