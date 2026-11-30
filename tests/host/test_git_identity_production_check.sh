@@ -19,6 +19,7 @@ set -euo pipefail
 [ "$*" = '--kube-context k3d-dev-cluster -n devspace run-pipeline provision --no-prompts' ] || exit 2
 [ "${HUB_GIT_IDENTITY_ARGS:-}" = '--no-prompts' ] || exit 2
 printf '%s\n' "$HUB_GITHUB_USER_NAME" "$HUB_GITHUB_USER_EMAIL" > "$TEST_IDENTITY_STATE"
+: > "$TEST_IDENTITY_STATE.provisioned"
 [ "${TEST_FAIL_PROVISION:-0}" != 1 ] || exit 1
 EOF
 cat > "$tmpdir/bin/kubectl" <<'EOF'
@@ -29,8 +30,14 @@ if [ "${1:-}" = '--context' ] && [[ " $* " == *' get pods '* ]]; then
   exit 0
 fi
 case "${*: -1}" in
-  user.name) IFS= read -r value < "$TEST_IDENTITY_STATE" ;;
-  user.email) value="$(sed -n '2p' "$TEST_IDENTITY_STATE")" ;;
+  user.name)
+    IFS= read -r value < "$TEST_IDENTITY_STATE"
+    if [ -e "$TEST_IDENTITY_STATE.provisioned" ] && [ "${TEST_MISMATCH:-}" = name ]; then value='Wrong Name'; fi
+    ;;
+  user.email)
+    value="$(sed -n '2p' "$TEST_IDENTITY_STATE")"
+    if [ -e "$TEST_IDENTITY_STATE.provisioned" ] && [ "${TEST_MISMATCH:-}" = email ]; then value='wrong@example.test'; fi
+    ;;
   *) exit 1 ;;
 esac
 printf '%s\n' "$value"
@@ -40,6 +47,7 @@ export PATH="$tmpdir/bin:$PATH"
 
 script="$repo_root/scripts/check-git-identity-transport.sh"
 for fixture in 'Casey Example' 'Casey\ Example' "Casey O'Example"; do
+  rm -f "$TEST_IDENTITY_STATE.provisioned"
   printf 'Original User\noriginal@example.test\n' > "$TEST_IDENTITY_STATE"
   if ! bash "$script" "$fixture" >"$tmpdir/output" 2>&1; then
     fail "the check did not accept the fixture <$fixture>"
@@ -48,6 +56,17 @@ for fixture in 'Casey Example' 'Casey\ Example' "Casey O'Example"; do
   [ "$(sed -n '2p' "$TEST_IDENTITY_STATE")" = 'casey@example.test' ] || fail 'the selected email was not forwarded literally'
 done
 
+for mismatch in name email; do
+  rm -f "$TEST_IDENTITY_STATE.provisioned"
+  printf 'Original User\noriginal@example.test\n' > "$TEST_IDENTITY_STATE"
+  if TEST_MISMATCH="$mismatch" bash "$script" 'Casey Example' >"$tmpdir/output" 2>&1; then
+    fail "a mismatched $mismatch must fail the check"
+  fi
+  grep -F 'FAIL: provisioned identity does not match the fixture' "$tmpdir/output" >/dev/null || fail "a mismatched $mismatch must report the mismatch"
+  grep -Fi 'restore' "$tmpdir/output" >/dev/null || fail "a mismatched $mismatch must remind the user to restore the identity"
+done
+
+rm -f "$TEST_IDENTITY_STATE.provisioned"
 printf 'Original User\noriginal@example.test\n' > "$TEST_IDENTITY_STATE"
 if TEST_FAIL_PROVISION=1 bash "$script" 'Casey Example' >"$tmpdir/output" 2>&1; then
   fail 'a failed provision must fail the check'

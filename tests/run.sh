@@ -60,6 +60,7 @@ case "$context" in
       tests/host/test_devspace_dev_preflight.sh
       tests/host/test_devspace_doctor.sh
       tests/host/test_resolve_git_identity.sh
+      tests/host/test_git_identity_production_check.sh
       tests/host/test_ssh_contract.sh
       tests/host/test_dockerfile_opencode_helper_contract.sh
     )
