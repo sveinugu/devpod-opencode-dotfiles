@@ -24,6 +24,10 @@ EOF
 cat > "$tmpdir/bin/kubectl" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+if [ "${1:-}" = '--context' ] && [[ " $* " == *' get pods '* ]]; then
+  printf 'pod/workspace-fixture\n'
+  exit 0
+fi
 case "${*: -1}" in
   user.name) IFS= read -r value < "$TEST_IDENTITY_STATE" ;;
   user.email) value="$(sed -n '2p' "$TEST_IDENTITY_STATE")" ;;
@@ -36,6 +40,7 @@ export PATH="$tmpdir/bin:$PATH"
 
 script="$repo_root/scripts/check-git-identity-transport.sh"
 for fixture in 'Casey Example' 'Casey\ Example' "Casey O'Example"; do
+  printf 'Original User\noriginal@example.test\n' > "$TEST_IDENTITY_STATE"
   if ! bash "$script" "$fixture" >"$tmpdir/output" 2>&1; then
     fail "the check did not accept the fixture <$fixture>"
   fi
@@ -43,6 +48,7 @@ for fixture in 'Casey Example' 'Casey\ Example' "Casey O'Example"; do
   [ "$(sed -n '2p' "$TEST_IDENTITY_STATE")" = 'casey@example.test' ] || fail 'the selected email was not forwarded literally'
 done
 
+printf 'Original User\noriginal@example.test\n' > "$TEST_IDENTITY_STATE"
 if TEST_FAIL_PROVISION=1 bash "$script" 'Casey Example' >"$tmpdir/output" 2>&1; then
   fail 'a failed provision must fail the check'
 fi
