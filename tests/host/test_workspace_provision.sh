@@ -270,6 +270,38 @@ identity_partial_env_email="$(git config --file "$home_identity_partial_env/.git
 ! git --git-dir="$workspace_identity_partial_env/.bare" config --local --get user.name >/dev/null || fail "partial input should not write a hub-local name"
 ! git --git-dir="$workspace_identity_partial_env/.bare" config --local --get user.email >/dev/null || fail "partial input should not write a hub-local email"
 
+git --git-dir="$workspace_identity_env/.bare" config --local user.name 'Existing Hub User'
+git --git-dir="$workspace_identity_env/.bare" config --local user.email 'hub@example.test'
+git --git-dir="$workspace_identity_env/.bare" config --local core.editor 'hub-editor'
+
+for missing_case in name email both; do
+  case "$missing_case" in
+    name) selected_name='' selected_email='selected@example.test' ;;
+    email) selected_name='Selected User' selected_email='' ;;
+    both) selected_name='' selected_email='' ;;
+  esac
+  partial_home="$tmpdir/home-missing-$missing_case"
+  mkdir -p "$partial_home"
+  for attempt in first repeat; do
+    HUB_WORKSPACE_ROOT="$workspace_identity_env" \
+    HUB_PROVISION_SOURCE="$source_identity_env" \
+    HUB_GITHUB_USER_NAME="$selected_name" \
+    HUB_GITHUB_USER_EMAIL="$selected_email" \
+    HUB_INSTALL_BRANCH='main' \
+    HUB_PYENV_INSTALL_COMMAND=':' \
+    HOME="$partial_home" \
+    GIT_CONFIG_GLOBAL="$partial_home/.gitconfig" \
+    bash "$script" >"$tmpdir/missing-$missing_case-$attempt.out" 2>&1
+
+    grep -Fi 'incomplete' "$tmpdir/missing-$missing_case-$attempt.out" >/dev/null || fail "provision should report incomplete identity for $missing_case ($attempt)"
+    [ "$(git config --file "$partial_home/.gitconfig" --get user.name || true)" = "$selected_name" ] || fail "provision should not invent a name for $missing_case ($attempt)"
+    [ "$(git config --file "$partial_home/.gitconfig" --get user.email || true)" = "$selected_email" ] || fail "provision should not invent an email for $missing_case ($attempt)"
+    [ "$(git --git-dir="$workspace_identity_env/.bare" config --local --get user.name)" = 'Existing Hub User' ] || fail "provision should preserve hub-local name for $missing_case ($attempt)"
+    [ "$(git --git-dir="$workspace_identity_env/.bare" config --local --get user.email)" = 'hub@example.test' ] || fail "provision should preserve hub-local email for $missing_case ($attempt)"
+    [ "$(git --git-dir="$workspace_identity_env/.bare" config --local --get core.editor)" = 'hub-editor' ] || fail "provision should preserve unrelated hub-local settings"
+  done
+done
+
 workspace_tools_fail="$tmpdir/workspace-tools-fail"
 home_tools_fail="$tmpdir/home-tools-fail"
 source_tools_fail="$tmpdir/source-tools-fail"
