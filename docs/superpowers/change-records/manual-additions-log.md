@@ -503,6 +503,7 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - scope: `.config/opencode/AGENTS.md`, `delivery-workflow`, `asd-ste100` skill and vocabulary reference, static harness discovery check
 - change: add a maintained adaptation of `danyuchn/asd-ste100-skill` at revision `65c8ab6ef5fcb3619c8e6daca43e68627f3d7b4a`, with its MIT license. The shared harness loads it for technical documentation, policy, specifications, plans, agent instructions, review outputs and responses to review. Guidance preserves obligations, exceptions, uncertainty, evidence, severity and approval status. The skill uses flexible writing targets and project terminology without the official dictionary or mandatory prose linting.
 - rationale: improve clarity without changing workflow authority or losing policy meaning. The tracked skill uses the existing shared OpenCode directory; no installer change was needed. Skill validation, both static checks, local reference checks and whitespace checks passed. These checks do not establish runtime agent compliance.
+- follow-on: [Clear agent communication design](../specs/2026-11-29-clear-agent-communication-design.md) (`f33d03f`).
 
 ### 2026-11-21 · `e65d6de` — Policy loading by repository, role and phase
 
