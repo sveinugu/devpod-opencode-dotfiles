@@ -17,6 +17,18 @@ fail() {
   exit 1
 }
 
+# The retained binding must record retirement and keep every other field.
+assert_binding_retired_and_intact() {
+  local active_binding_copy="$1"
+  local binding_path="$2"
+  local label="$3"
+  local expected_binding="$active_binding_copy.expected-retired"
+
+  [ -f "$binding_path" ] || fail "$label binding should be retained after retirement"
+  sed 's/^STATUS=active$/STATUS=retired/' "$active_binding_copy" > "$expected_binding"
+  diff -u "$expected_binding" "$binding_path" >&2 || fail "$label binding should change only STATUS from active to retired"
+}
+
 [ -f "$clone_repo_script" ] || fail 'bin/clone-repo not found'
 [ -f "$new_worktree_script" ] || fail 'bin/new-worktree not found'
 [ -f "$retire_script" ] || fail 'bin/retire-worktree not found'
@@ -229,6 +241,10 @@ set -e
 [ "$force_without_token_rc" = '1' ] || fail 'retire-worktree should reject --force without --force-token'
 grep -F 'refused: --force requires --force-token' "$tmpdir/force-without-token.out" >/dev/null || fail 'retire-worktree should explain missing force-token refusal'
 
+hub_loss_binding="$workspace_root/state/hub/work/feature/hub-loss/lane-binding.env"
+grep -Fx 'STATUS=active' "$hub_loss_binding" >/dev/null || fail 'hub binding should be active before retirement'
+cp "$hub_loss_binding" "$tmpdir/hub-loss-binding.active"
+
 HUB_WORKSPACE_ROOT="$workspace_root" HOME="$home_dir" bash "$retire_script" --repo hub --force --force-token "$loss_token" lane-hub-loss >"$tmpdir/force-success.out" 2>&1 || fail 'retire-worktree force run should succeed with matching token'
 grep -F 'ok: retired managed lane lane-hub-loss' "$tmpdir/force-success.out" >/dev/null || fail 'retire-worktree success should report retired lane id'
 [ ! -d "$workspace_root/work/feature/hub-loss" ] || fail 'retire-worktree should remove hub worktree on successful cleanup'
@@ -236,6 +252,7 @@ if git --git-dir="$workspace_root/.bare" show-ref --verify --quiet refs/heads/fe
   fail 'retire-worktree should delete local branch on successful cleanup'
 fi
 grep -F $'lane-hub-loss\thub\tfeature/hub-loss\t' "$workspace_root/state/hub/lanes/registry.tsv" | grep -F $'\tretired' >/dev/null || fail 'retire-worktree should mark lane binding as retired in registry'
+assert_binding_retired_and_intact "$tmpdir/hub-loss-binding.active" "$hub_loss_binding" 'hub'
 
 set +e
 HUB_WORKSPACE_ROOT="$workspace_root" HOME="$home_dir" bash "$retire_script" --repo child-source lane-child-retire >"$tmpdir/child-refusal.out" 2>&1
@@ -248,12 +265,17 @@ grep -F 'loss check: local-only commits would become unreachable' "$tmpdir/child
 child_token="$(sed -n 's/^force-token: //p' "$tmpdir/child-refusal.out" | head -n1)"
 [ -n "$child_token" ] || fail 'retire-worktree child refusal should print force token'
 
+child_retire_binding="$workspace_root/state/repos/child-source/work/feature/child-retire/lane-binding.env"
+grep -Fx 'STATUS=active' "$child_retire_binding" >/dev/null || fail 'child binding should be active before retirement'
+cp "$child_retire_binding" "$tmpdir/child-retire-binding.active"
+
 HUB_WORKSPACE_ROOT="$workspace_root" HOME="$home_dir" bash "$retire_script" --repo child-source --force --force-token "$child_token" lane-child-retire >"$tmpdir/child-force-success.out" 2>&1 || fail 'retire-worktree should support child lane cleanup'
 [ ! -d "$workspace_root/repos/child-source/work/feature/child-retire" ] || fail 'retire-worktree should remove child worktree on successful cleanup'
 if git --git-dir="$workspace_root/repos/child-source/.bare" show-ref --verify --quiet refs/heads/feature/child-retire; then
   fail 'retire-worktree should delete child local branch on successful cleanup'
 fi
 grep -F $'lane-child-retire\tchild-source\tfeature/child-retire\t' "$workspace_root/state/repos/child-source/lanes/registry.tsv" | grep -F $'\tretired' >/dev/null || fail 'retire-worktree should mark child lane binding as retired in registry'
+assert_binding_retired_and_intact "$tmpdir/child-retire-binding.active" "$child_retire_binding" 'child'
 
 hub_stale_worktree="$workspace_root/work/feature/hub-stale"
 printf 'first change\n' >> "$hub_stale_worktree/README.md"
@@ -356,5 +378,15 @@ if git --git-dir="$workspace_root/.bare" show-ref --verify --quiet refs/heads/fe
   fail 'recovered retirement should remove the branch'
 fi
 grep -F $'lane-interrupted\thub\tfeature/interrupted\t' "$hub_registry" | grep -F $'\tretired' >/dev/null || fail 'recovered retirement should mark the lane retired'
+
+# The registry is authoritative: a missing binding produces a warning and does
+# not stop retirement.
+HUB_WORKSPACE_ROOT="$workspace_root" HOME="$home_dir" MANAGED_LANE_ID='lane-binding-missing' bash "$new_worktree_script" --repo hub feature/binding-missing >/dev/null
+missing_binding="$workspace_root/state/hub/work/feature/binding-missing/lane-binding.env"
+rm "$missing_binding"
+HUB_WORKSPACE_ROOT="$workspace_root" HOME="$home_dir" bash "$retire_script" --repo hub lane-binding-missing >"$tmpdir/binding-missing.out" 2>&1 || fail "retirement should continue when the binding is missing: $(cat "$tmpdir/binding-missing.out")"
+grep -F "warning: lane binding not found: $missing_binding" "$tmpdir/binding-missing.out" >/dev/null || fail 'retirement should warn about the missing binding'
+grep -F $'lane-binding-missing\thub\tfeature/binding-missing\t' "$hub_registry" | grep -F $'\tretired' >/dev/null || fail 'retirement with a missing binding should mark the lane retired in the registry'
+[ ! -e "$missing_binding" ] || fail 'retirement should not create a missing binding'
 
 printf 'PASS test_retire_worktree\n'

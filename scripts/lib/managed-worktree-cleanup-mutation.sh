@@ -39,6 +39,21 @@ managed_cleanup_mark_registry_retired() {
   mv "$tmp_file" "$registry_path"
 }
 
+managed_cleanup_mark_binding_retired() {
+  local pointer_path="${1:?pointer_path required}"
+  local tmp_file
+
+  if [ ! -f "$pointer_path" ]; then
+    printf 'warning: lane binding not found: %s\n' "$pointer_path" >&2
+    return 0
+  fi
+
+  tmp_file="${pointer_path}.tmp.$$"
+  awk '/^STATUS=/ { print "STATUS=retired"; next } { print }' "$pointer_path" > "$tmp_file"
+
+  mv "$tmp_file" "$pointer_path"
+}
+
 managed_cleanup_execute_retirement() {
   local bare_dir="${1:?bare_dir required}"
   local worktree_path="${2:?worktree_path required}"
@@ -48,4 +63,5 @@ managed_cleanup_execute_retirement() {
 
   managed_cleanup_remove_worktree_and_branch "$bare_dir" "$worktree_path" "$branch"
   managed_cleanup_mark_registry_retired "$registry_path" "$pointer_path"
+  managed_cleanup_mark_binding_retired "$pointer_path"
 }
