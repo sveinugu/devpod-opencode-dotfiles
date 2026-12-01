@@ -25,7 +25,7 @@ For outside-nono or vscode-only commands, ask the human to run them in their own
 
 Distinguish verification supplied by the human from checks run by the agent. A sandboxed reproduction is not evidence for the vscode execution context. Stop at the boundary. Do not modify another user's runtime state or weaken tests to obtain a passing result.
 
-For all temporary file operations, use the environment's `TMPDIR` (or `TMP` / `TEMP`) variable. Use the hub-provided temporary directories instead of tool-suggested defaults such as `/home/agent/.cache/opencode/tmp`.
+For temporary file operations, use the environment's `TMPDIR` (or `TMP` / `TEMP`) variable. Use the hub-provided temporary directories instead of tool-suggested defaults such as `/home/agent/.cache/opencode/tmp`. Other temporary file locations are allowed when `TMPDIR` is cumbersome or impractical for the operation.
 
 ## Skill triggers
 
