@@ -1,13 +1,13 @@
-# Semi-YOLO OpenCode bash permissions
+# Semi-YOLO OpenCode bash and external-directory permissions
 
 Date: 2026-12-01
 Status: Proposed; direction agreed, written design pending review
 
 ## Goal and scope
 
-Reduce routine permission prompts in this repository's OpenCode setup without moving to full trust. The design changes the shared `permission.bash` policy in `.config/opencode/opencode.jsonc` from an ask-first baseline to an allow-first baseline with a small explicit ask and deny set.
+Reduce routine permission prompts in this repository's OpenCode setup without moving to full trust. The design changes the shared `permission.bash` policy in `.config/opencode/opencode.jsonc` from an ask-first baseline to an allow-first baseline with a small explicit ask and deny set, and it expands the shared `permission.external_directory` allow list for recurring agent-owned runtime paths.
 
-This design applies only to the shared bash permission rules. It does not widen reviewer write or edit permissions, does not change `opencode-loop-local`'s deny-all policy, does not change `external_directory` rules, and does not modify the separate bash tool-description commit instruction.
+This design applies only to the shared bash and `external_directory` permission rules. It does not widen reviewer write or edit permissions, does not change `opencode-loop-local`'s deny-all policy, and does not modify the separate bash tool-description commit instruction.
 
 The intent is operational, not security-hardening. OpenCode's shell permission matching is literal and pattern-based. It can reduce accidental dangerous commands and user interruption, but it is not a complete boundary against wrapped or generated shell behavior.
 
@@ -17,6 +17,8 @@ Post-`77fbe4972cffad155c88eb99f640a97d52180b83` log data shows that the current 
 
 The most common bash asks were routine commands such as `git status --short --branch`, `git diff --check`, `bash tests/run.sh static`, `git status --short`, `git log --oneline -10` and `git rebase main`. This indicates that the current baseline still interrupts common review and verification work.
 
+The post-cutoff `external_directory` asks also show repeated low-value prompts on recurring agent-owned paths. The most common asks were under `/home/agent/.cache/opencode/.../superpowers/...`, with smaller clusters under `/home/agent/.config/nono/packages/...`. The remaining asks were mostly one-off broad host paths such as `/*`, `/home/agent/*`, `/workspace-storage/*`, `/proc/*`, `/usr/local/bin/*`, `.npm` and `.cache/uv`.
+
 OpenCode source at v1.19.6 shows two matching details that matter for this design:
 
 - Permission rule order is significant. Evaluation uses `findLast(...)`, so the last matching rule wins.
@@ -25,6 +27,8 @@ OpenCode source at v1.19.6 shows two matching details that matter for this desig
 Those behaviors support a broad allow rule with later narrow ask and deny overrides. They also mean a plain `git rebase*` rule already catches the `git rebase ...` part of a compound line such as `git status && git rebase main`.
 
 ## Proposed behavior
+
+### Bash policy
 
 Set the shared bash baseline to:
 
@@ -74,6 +78,31 @@ Use `git rebase*` as the primary ask rule instead. Because OpenCode parses and e
 
 This design accepts that flag-in-the-middle variants such as `git -C ... rebase ...` or `git -c ... rebase ...` may bypass the ask rule unless later evidence shows that targeted extra patterns are worth the added complexity. The same class of limit applies to the deny set. Semi-YOLO is therefore a friction-optimization policy, not a complete command-classification system.
 
+### External-directory policy
+
+Keep `external_directory` on an ask-first baseline:
+
+```json
+"permission": {
+  "external_directory": {
+    "**": "ask"
+  }
+}
+```
+
+Then expand the shared allow list for recurring repository-owned and agent-owned runtime paths that generated repeated low-value prompts:
+
+- keep `/workspaces/dotfiles/**`
+- keep `/home/agent/.config/opencode/**`
+- keep `/home/agent/.local/share/opencode/**`
+- keep `/home/vscode/.config/opencode/**`
+- keep `/home/vscode/.local/share/opencode/**`
+- keep `/tmp/**`
+- add `/home/agent/.cache/opencode/**`
+- add `/home/agent/.config/nono/**`
+
+Do not broaden this policy to `/*`, `/home/agent/**`, `/workspace-storage/**` or other generic host roots in this design. The evidence there is sparse or too broad, and those locations are more likely to expose unrelated runtime state. They should stay on ask unless later evidence justifies a narrower allow rule.
+
 ## Configuration shape
 
 Keep the shared bash permission block simple:
@@ -84,7 +113,11 @@ Keep the shared bash permission block simple:
 
 Do not preserve the existing long allow list once the broad allow baseline exists. Keeping both would add maintenance noise without changing behavior.
 
-Do not change the existing `external_directory` policy in this design. Its asks should continue to protect access outside the approved workspace paths.
+Keep the shared `external_directory` block simple too:
+
+- one broad ask baseline
+- a small allow list for approved repository-owned and agent-owned runtime roots
+- no broad allow for generic host roots
 
 ## Verification
 
@@ -100,6 +133,9 @@ At minimum, verify in a fresh OpenCode session after restart that:
 - `sudo true` is denied before execution
 - `rm --help` or another safe `rm ...` sample is denied before execution
 - a compound line such as `git status --short && git rebase main` asks because the rebase subcommand asks
+- reading a path under `/home/agent/.cache/opencode/**` no longer asks
+- reading a path under `/home/agent/.config/nono/**` no longer asks
+- reading an outside path such as `/*` still asks
 
 Also verify these structural conditions:
 
@@ -121,8 +157,9 @@ Rollback is a revert of the config change followed by another restart. Because r
 - Broad allow reduces friction, but it also removes prompts for commands that were previously reviewed case by case.
 - Literal wildcard matching is not a hard security boundary. Wrapped commands, generated commands and some flag-in-the-middle forms can bypass narrow ask or deny rules.
 - The design depends on rule order. A later misplaced broad rule could silently override a narrow protection.
+- Expanding `external_directory` allows on agent-owned paths reduces friction, but it also makes those runtime trees readable without a prompt. Keep the allow list narrow and evidence-based.
 - The separate bash tool-description commit instruction remains a distinct control. This design does not by itself authorize commits.
 
 ## User Check-in
 
-Review this written design before plan writing or implementation. Confirm the scope, the broad-allow plus small ask/deny policy, and the documented matching limits, or request revisions.
+Review this written design before plan writing or implementation. Confirm the bash and `external_directory` scope, the broad-allow plus small ask/deny bash policy, the targeted `external_directory` allows, and the documented matching limits, or request revisions.
