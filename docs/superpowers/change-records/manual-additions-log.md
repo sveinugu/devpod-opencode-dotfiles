@@ -596,6 +596,12 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: the plugin replaces one exact sentence in the `bash` tool description to permit commits required by an approved workflow within the authorized scope and agent role. Amend, push and PR creation still require an explicit request. Missing or duplicate source text leaves the description unchanged and emits a diagnostic.
 - rationale: align the tool description with approved workflow authority without changing permissions. The guide describes discovery, delivery and rollback verification; the commit alone does not establish deployment or successful runtime delivery.
 
+### 2026-12-01 · `17124dc` — Copilot discovery across model catalogs
+
+- scope: secure nono profile, credential handoff, OpenCode launch configuration, image sudoers and [nono policy runbook](../runbooks/nono-policy.md#credential-policy)
+- change: use `COPILOT_GITHUB_TOKEN` for the Copilot credential route and set the enabled provider's environment name explicitly. Keep the Kubernetes Secret key `github_token`. Continue to deny inherited `GITHUB_TOKEN` without using it as a fallback.
+- rationale: the bundled and refreshed OpenCode catalogs can name different discovery variables. The explicit provider setting supports both without exposing the credential to the sandbox. Agent-run catalog and static checks passed; the operator reported passing synthetic outside-nono checks. Image deployment and live inference remain unverified.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:
