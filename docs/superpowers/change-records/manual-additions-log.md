@@ -608,6 +608,12 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: keep `TMPDIR` (or `TMP` / `TEMP`) as the default temporary-file location, but allow other temporary file locations when `TMPDIR` is cumbersome or impractical for the operation.
 - rationale: preserve the preference for the hub-provided temporary directories without treating every non-`TMPDIR` temporary path as a policy violation.
 
+### 2026-12-01 · `168f2b3` — Retired status in retained lane bindings
+
+- scope: `scripts/lib/managed-worktree-cleanup-mutation.sh`, `bin/retire-worktree`
+- change: retirement sets `STATUS=retired` in the retained `lane-binding.env` as well as in the lane registry. Other binding fields stay unchanged. If the binding is missing, retirement prints a warning and continues.
+- rationale: retired lanes kept `STATUS=active` in their bindings, which contradicted the registry. The registry stays authoritative, so a missing binding does not block retirement. Bindings of lanes retired before this change are not repaired by this commit.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:
