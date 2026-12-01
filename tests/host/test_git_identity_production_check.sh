@@ -52,9 +52,9 @@ EOF
 cat > "$tmpdir/bin/kubectl" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-for arg in "$@"; do
-  [ "$arg" != config ] || exec "$REAL_KUBECTL" "$@"
-done
+# Only offline `kubectl config ...` reaches the real binary; pod commands that
+# run `git config` must stay substituted.
+[ "${1:-}" != config ] || exec "$REAL_KUBECTL" "$@"
 [ "$KUBECONFIG" != "$HOST_KUBECONFIG" ] || { echo 'cluster query used the host kubeconfig' >&2; exit 2; }
 if [[ " $* " == *' get pods '* ]]; then
   printf 'pod/workspace-fixture\n'
