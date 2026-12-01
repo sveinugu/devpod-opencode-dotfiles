@@ -21,9 +21,11 @@ unset DEVSPACE_CONFIG
 isolated_kubeconfig=''
 provision_started=false
 on_exit() {
-  [ -z "$isolated_kubeconfig" ] || rm -f -- "$isolated_kubeconfig"
   if [ "$provision_started" = true ]; then
     printf 'Restore the recorded human-global identity manually before another check, even if this check failed.\n' >&2
+  fi
+  if [ -n "$isolated_kubeconfig" ] && ! rm -f -- "$isolated_kubeconfig"; then
+    printf 'warning: could not remove temporary kubeconfig %s; delete it without displaying it\n' "$isolated_kubeconfig" >&2
   fi
 }
 trap on_exit EXIT
