@@ -6,7 +6,7 @@ nono_secret_env_name() {
   case "$1" in
     openai_chatgpt_session) printf 'OPENAI_CHATGPT_SESSION\n' ;;
     anthropic_api_key) printf 'ANTHROPIC_API_KEY\n' ;;
-    github_token) printf 'GITHUB_TOKEN\n' ;;
+    github_token) printf 'COPILOT_GITHUB_TOKEN\n' ;;
     gpt_uio_yellow_api_key) printf 'GPT_UIO_YELLOW_API_KEY\n' ;;
     gpt_uio_red_api_key) printf 'GPT_UIO_RED_API_KEY\n' ;;
     *)

@@ -125,7 +125,7 @@ RUN sudo mkdir -p /var/lib/nono/state /var/lib/nono/cache \
 
 # Constrained sudoers contract for secure non-interactive nono/opencode launch path
 RUN printf '%s\n' \
-    'Defaults:vscode env_keep += "OPENAI_CHATGPT_SESSION ANTHROPIC_API_KEY GITHUB_TOKEN GPT_UIO_YELLOW_API_KEY GPT_UIO_RED_API_KEY"' \
+    'Defaults:vscode env_keep += "OPENAI_CHATGPT_SESSION ANTHROPIC_API_KEY COPILOT_GITHUB_TOKEN GPT_UIO_YELLOW_API_KEY GPT_UIO_RED_API_KEY"' \
     'vscode ALL=(root) NOPASSWD: /bin/cat /var/run/secrets/nono/providers/*' \
     'vscode ALL=(agent) NOPASSWD: /usr/bin/mkdir -p /home/agent/.config' \
     'vscode ALL=(agent) NOPASSWD: /usr/bin/rm -rf /home/agent/.config/opencode' \

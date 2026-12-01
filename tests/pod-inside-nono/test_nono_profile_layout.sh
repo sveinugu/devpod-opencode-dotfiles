@@ -146,7 +146,7 @@ for required_path in required_read_or_allow:
 PY
 
 grep -F '"upstream": "https://gpt.uio.no/api/v1"' "$profile" >/dev/null || fail "profile should route UiO providers to gpt.uio.no/api/v1"
-grep -F '"credential_key": "env://GITHUB_TOKEN"' "$profile" >/dev/null || fail "profile should source github-copilot token from env://GITHUB_TOKEN"
+grep -F '"credential_key": "env://COPILOT_GITHUB_TOKEN"' "$profile" >/dev/null || fail "profile should source github-copilot token from env://COPILOT_GITHUB_TOKEN"
 grep -F '"upstream": "https://api.githubcopilot.com"' "$profile" >/dev/null || fail "profile should route github-copilot credential injection to api.githubcopilot.com"
 grep -F '"credential_format": "Bearer {}"' "$profile" >/dev/null || fail "profile should send github-copilot credentials as Bearer token"
 if grep -F '"upstream": "https://api.github.com"' "$profile" >/dev/null; then

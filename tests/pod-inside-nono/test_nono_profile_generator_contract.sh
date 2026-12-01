@@ -68,7 +68,7 @@ need(isolation.get('network') is True, 'generated profile must isolate networkin
 need(isolation.get('loopback') is True, 'generated profile must allow isolated loopback')
 need(not network.get('open_port_range'), 'generated profile must not request host port ranges')
 
-for name in ('OPENAI_CHATGPT_SESSION', 'OPENAI_API_KEY'):
+for name in ('OPENAI_CHATGPT_SESSION', 'OPENAI_API_KEY', 'GITHUB_TOKEN', 'COPILOT_GITHUB_TOKEN'):
     need(name in deny, f'{name} must be in environment.deny_vars')
 
 # The API-key route is removed, and no route may claim the plain openai name,

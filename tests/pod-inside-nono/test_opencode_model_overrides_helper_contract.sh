@@ -50,12 +50,13 @@ run_helper() {
     >"$tmp_root/out.json" 2>"$tmp_root/err.txt"
 }
 
-# Missing overrides file: provider block passes through unchanged.
+# Missing overrides file: preserve provider settings and add Copilot's env name.
 run_helper "$tmp_root/does-not-exist.json" || fail "missing overrides file must not refuse launch"
 python3 - "$runtime" "$tmp_root/out.json" <<'PY' || fail "missing overrides file must emit the provider block unchanged"
 import json, sys
 runtime = json.load(open(sys.argv[1]))
 out = json.load(open(sys.argv[2]))
+runtime['provider']['github-copilot'] = {'env': ['COPILOT_GITHUB_TOKEN']}
 assert out == {'enabled_providers': runtime['enabled_providers'], 'provider': runtime['provider']}, out
 PY
 [ ! -s "$tmp_root/err.txt" ] || fail "missing overrides file must not print notices"
@@ -78,6 +79,7 @@ python3 - "$runtime" "$tmp_root/out.json" <<'PY' || fail "active overrides must 
 import json, sys
 runtime = json.load(open(sys.argv[1]))
 out = json.load(open(sys.argv[2]))
+runtime['provider']['github-copilot'] = {'env': ['COPILOT_GITHUB_TOKEN']}
 assert set(out) == {'enabled_providers', 'provider', 'agent', 'small_model'}, set(out)
 assert out['provider'] == runtime['provider']
 assert out['agent'] == {

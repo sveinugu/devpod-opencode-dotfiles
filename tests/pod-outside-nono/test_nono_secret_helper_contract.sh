@@ -41,7 +41,7 @@ HUB_NONO_SECRET_HELPER_SUDO='sudo -n' bash -c "source '$helper'; nono_secret_env
 
 for expected in \
   'export ANTHROPIC_API_KEY=' \
-  'export GITHUB_TOKEN=' \
+  'export COPILOT_GITHUB_TOKEN=' \
   'export GPT_UIO_YELLOW_API_KEY=' \
   'export GPT_UIO_RED_API_KEY='; do
   grep -F "$expected" "$out_exports" >/dev/null || fail "helper missing expected export line: $expected"
@@ -64,7 +64,7 @@ HUB_NONO_SECRET_HELPER_SUDO='sudo -n' bash -c "source '$helper'; nono_secret_env
 
 for expected in \
   'export ANTHROPIC_API_KEY=' \
-  'export GITHUB_TOKEN=' \
+  'export COPILOT_GITHUB_TOKEN=' \
   'export GPT_UIO_YELLOW_API_KEY=' \
   'export GPT_UIO_RED_API_KEY='; do
   grep -F "$expected" "$out_with_sudo" >/dev/null || fail "helper missing expected export line with sudo helper contract: $expected"
@@ -112,7 +112,7 @@ HUB_NONO_SECRET_HELPER_SUDO='sudo -n' bash -c "source '$helper'; nono_secret_env
 if grep -F 'OPENAI_CHATGPT_SESSION' "$out_optional_missing" >/dev/null; then
   fail "a missing optional key must not be exported"
 fi
-grep -F 'export GITHUB_TOKEN=github-root-only' "$out_root_only" >/dev/null || fail "helper must export GITHUB_TOKEN from root-owned 0400 secret file"
+grep -F 'export COPILOT_GITHUB_TOKEN=github-root-only' "$out_root_only" >/dev/null || fail "helper must export COPILOT_GITHUB_TOKEN from root-owned 0400 secret file"
 
 rm -f "$secret_dir/gpt_uio_red_api_key"
 

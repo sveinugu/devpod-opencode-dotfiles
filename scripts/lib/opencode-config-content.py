@@ -266,7 +266,13 @@ def main():
 
     today = args.today or datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     runtime = load_runtime(args.runtime)
-    payload = apply_overrides(dict(runtime), args.overrides, runtime, args.agents_dir, today)
+    payload = dict(runtime)
+    if 'github-copilot' in runtime['enabled_providers']:
+        payload['provider'] = dict(runtime['provider'])
+        copilot = dict(payload['provider'].get('github-copilot', {}))
+        copilot['env'] = ['COPILOT_GITHUB_TOKEN']
+        payload['provider']['github-copilot'] = copilot
+    payload = apply_overrides(payload, args.overrides, runtime, args.agents_dir, today)
     print(json.dumps(payload))
 
 

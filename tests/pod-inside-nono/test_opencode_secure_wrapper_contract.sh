@@ -194,6 +194,7 @@ done
 "$@"
 printf 'OPENAI_API_KEY=%s\n' "${OPENAI_API_KEY:-}" >"${MOCK_NONO_ENV_LOG:?MOCK_NONO_ENV_LOG must be set}"
 printf 'ANTHROPIC_API_KEY=%s\n' "${ANTHROPIC_API_KEY:-}" >>"$MOCK_NONO_ENV_LOG"
+printf 'COPILOT_GITHUB_TOKEN=%s\n' "${COPILOT_GITHUB_TOKEN:-}" >>"$MOCK_NONO_ENV_LOG"
 printf 'GITHUB_TOKEN=%s\n' "${GITHUB_TOKEN:-}" >>"$MOCK_NONO_ENV_LOG"
 printf 'GPT_UIO_YELLOW_API_KEY=%s\n' "${GPT_UIO_YELLOW_API_KEY:-}" >>"$MOCK_NONO_ENV_LOG"
 printf 'GPT_UIO_RED_API_KEY=%s\n' "${GPT_UIO_RED_API_KEY:-}" >>"$MOCK_NONO_ENV_LOG"
@@ -437,6 +438,7 @@ import json, sys
 line = next(l for l in open(sys.argv[1]) if '--opencode-config-content ' in l)
 payload = json.loads(line.split('--opencode-config-content ', 1)[1].split(' --raw-opencode-binary ', 1)[0])
 runtime = json.load(open(sys.argv[2]))
+runtime['provider']['github-copilot'] = {'env': ['COPILOT_GITHUB_TOKEN']}
 assert payload == {
     'enabled_providers': runtime['enabled_providers'],
     'provider': runtime['provider'],
@@ -491,7 +493,7 @@ grep -F 'refused: raw opencode binary not executable at' "$tmp_root/raw-binary.e
 grep -F 'GPT_UIO_RED_API_KEY=gpt_uio_red_api_key-value' "$env_log" >/dev/null || fail "wrapper should export red key from mounted secret when gpt-uio-red is enabled"
 grep -Fx 'ANTHROPIC_API_KEY=' "$env_log" >/dev/null || fail "wrapper should not load anthropic key when anthropic provider is disabled"
 grep -F 'ANTHROPIC_API_KEY=' "$env_log" >/dev/null || fail "wrapper should not require anthropic key when anthropic provider is disabled"
-grep -Fx 'GITHUB_TOKEN=github_token-value' "$env_log" >/dev/null || fail "wrapper should export github token when Copilot has no runtime provider payload entry"
+grep -Fx 'COPILOT_GITHUB_TOKEN=github_token-value' "$env_log" >/dev/null || fail "wrapper should export the Copilot token when enabled"
 grep -F 'GPT_UIO_YELLOW_API_KEY=' "$env_log" >/dev/null || fail "wrapper should not require yellow key when gpt-uio-yellow provider is disabled"
 
 cat >"$tmp_root/provider-runtime-yellow-only.json" <<'JSON'
@@ -603,7 +605,10 @@ run_copilot_all_wrapper() {
 }
 
 run_copilot_all_wrapper >"$tmp_root/copilot-all.out" 2>&1 || fail "wrapper should execute with Copilot enabled in all mode"
-grep -Fx 'GITHUB_TOKEN=github_token-value' "$env_log" >/dev/null || fail "wrapper should export github token when Copilot has no runtime provider payload entry"
+grep -Fx 'COPILOT_GITHUB_TOKEN=github_token-value' "$env_log" >/dev/null || fail "wrapper should export the Copilot token when enabled"
+if grep -Fx 'GITHUB_TOKEN=github_token-value' "$env_log" >/dev/null; then
+  fail "wrapper must not export the Copilot secret as a legacy token"
+fi
 grep -Fx 'GPT_UIO_YELLOW_API_KEY=gpt_uio_yellow_api_key-value' "$env_log" >/dev/null || fail "wrapper should retain yellow credential selection alongside Copilot"
 grep -Fx 'ANTHROPIC_API_KEY=' "$env_log" >/dev/null || fail "wrapper should not load a disabled provider credential even when its secret exists"
 
@@ -612,6 +617,12 @@ if run_copilot_all_wrapper >"$tmp_root/missing-copilot-secret.err" 2>&1; then
   fail "wrapper should refuse Copilot all mode when its enabled credential is missing"
 fi
 grep -F "refused: missing nono provider secret file: $secret_root/github_token" "$tmp_root/missing-copilot-secret.err" >/dev/null || fail "wrapper should identify the missing Copilot credential"
+
+: >"$secret_root/github_token"
+if run_copilot_all_wrapper >"$tmp_root/empty-copilot-secret.err" 2>&1; then
+  fail "wrapper should refuse an empty Copilot credential"
+fi
+grep -F 'refused: nono provider secret file is empty' "$tmp_root/empty-copilot-secret.err" >/dev/null || fail "wrapper should identify the empty Copilot credential"
 
 cat >"$tmp_root/stale-nono-cap.json" <<'JSON'
 {

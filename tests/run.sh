@@ -68,6 +68,7 @@ case "$context" in
   pod-outside-nono)
     tests=(
       tests/pod-outside-nono/test_nono_blocking_matrix_contract.sh
+      tests/pod-outside-nono/test_copilot_provider_discovery.sh
       tests/pod-outside-nono/test_nono_proxy_toy_contract.sh
       tests/pod-outside-nono/test_nono_secret_helper_contract.sh
       tests/pod-outside-nono/test_chatgpt_session_isolation_gate.sh
@@ -116,6 +117,7 @@ case "$context" in
       tests/pod-inside-nono/test_provider_enablement_sync_contract.sh
       tests/pod-inside-nono/test_opencode_model_overrides_helper_contract.sh
       tests/pod-inside-nono/test_opencode_config_precedence_regression.sh
+      tests/pod-inside-nono/test_copilot_catalog_discovery.sh
       tests/pod-inside-nono/test_new_worktree.sh
       tests/pod-inside-nono/test_retire_worktree.sh
       tests/pod-inside-nono/test_managed_lane_registry.sh

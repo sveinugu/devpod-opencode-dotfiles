@@ -198,7 +198,7 @@ The workspace image contains the reviewed profile template. Rebuild and deploy t
 - provider-secret source, env mapping, generated runtime profile filtering
 
 Provider secrets are sourced from the fixed Kubernetes mount `/var/run/secrets/nono/providers`.
-For the supported path, only the constrained non-interactive `sudo -n` helper contract in `scripts/lib/nono-secret-env.sh` reads secrets. It maps mounted secret files to the environment variables needed for the wrapped launch path. Examples include `OPENAI_CHATGPT_SESSION`, `ANTHROPIC_API_KEY`, `GITHUB_TOKEN`, `GPT_UIO_YELLOW_API_KEY`, and `GPT_UIO_RED_API_KEY`.
+For the supported path, only the constrained non-interactive `sudo -n` helper contract in `scripts/lib/nono-secret-env.sh` reads secrets. It maps mounted secret files to the environment variables needed for the wrapped launch path. Examples include `OPENAI_CHATGPT_SESSION`, `ANTHROPIC_API_KEY`, `COPILOT_GITHUB_TOKEN`, `GPT_UIO_YELLOW_API_KEY`, and `GPT_UIO_RED_API_KEY`.
 
 Before `nono` launches, the generated runtime profile is filtered to the enabled provider set. Disabled provider credential routes do not remain in the active runtime profile.
 Interactive shell startup files, repo files, `.env` files, and agent-readable auth storage are not supported credential-bearing surfaces for this path.
@@ -208,7 +208,7 @@ Allowed inherited environment variables in this profile are exactly:
 - `PATH`, `HOME`, `TERM`, `LANG`, `LC_ALL`, `USER`, `SHELL`, `PWD`
 - `XDG_*`, `HUB_*`, `OPENCODE_*`
 
-This profile explicitly strips `OPENAI_API_KEY`, `OPENAI_CHATGPT_SESSION`, `ANTHROPIC_API_KEY`, `GITHUB_TOKEN`, `GPT_UIO_YELLOW_API_KEY`, and `GPT_UIO_RED_API_KEY` from inherited sandbox environment state.
+This profile explicitly strips `OPENAI_API_KEY`, `OPENAI_CHATGPT_SESSION`, `ANTHROPIC_API_KEY`, `GITHUB_TOKEN`, `COPILOT_GITHUB_TOKEN`, `GPT_UIO_YELLOW_API_KEY`, and `GPT_UIO_RED_API_KEY` from inherited sandbox environment state. The `GITHUB_TOKEN` denial protects an inherited token; it is not a Copilot fallback.
 Before sandbox entry, the constrained helper loads real provider secrets. The wrapped launch path then consumes them. It does not inherit them from the caller shell.
 
 These secrets are not ordinary interactive-shell environment variables.

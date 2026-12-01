@@ -34,7 +34,7 @@ import re
 import sys
 # The constrained sudo path keeps exactly the provider credentials the wrapper loads.
 lines = re.findall(r'Defaults:vscode env_keep \+= "([^"]*)"', open(sys.argv[1], encoding='utf-8').read())
-expected = {'OPENAI_CHATGPT_SESSION', 'ANTHROPIC_API_KEY', 'GITHUB_TOKEN', 'GPT_UIO_YELLOW_API_KEY', 'GPT_UIO_RED_API_KEY'}
+expected = {'OPENAI_CHATGPT_SESSION', 'ANTHROPIC_API_KEY', 'COPILOT_GITHUB_TOKEN', 'GPT_UIO_YELLOW_API_KEY', 'GPT_UIO_RED_API_KEY'}
 if len(lines) != 1 or set(lines[0].split()) != expected:
     raise SystemExit(1)
 PY
