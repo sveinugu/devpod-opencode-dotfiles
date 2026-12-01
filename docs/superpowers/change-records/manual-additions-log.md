@@ -602,6 +602,12 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: use `COPILOT_GITHUB_TOKEN` for the Copilot credential route and set the enabled provider's environment name explicitly. Keep the Kubernetes Secret key `github_token`. Continue to deny inherited `GITHUB_TOKEN` without using it as a fallback.
 - rationale: the bundled and refreshed OpenCode catalogs can name different discovery variables. The explicit provider setting supports both without exposing the credential to the sandbox. Agent-run catalog and static checks passed; the operator reported passing synthetic outside-nono checks. Image deployment and live inference remain unverified.
 
+### 2026-12-01 · `3d47201` — TMPDIR preference with practical exceptions
+
+- scope: shared OpenCode policy
+- change: keep `TMPDIR` (or `TMP` / `TEMP`) as the default temporary-file location, but allow other temporary file locations when `TMPDIR` is cumbersome or impractical for the operation.
+- rationale: preserve the preference for the hub-provided temporary directories without treating every non-`TMPDIR` temporary path as a policy violation.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:
