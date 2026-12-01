@@ -1,21 +1,23 @@
-# Semi-YOLO OpenCode bash and external-directory permissions
+# Semi-YOLO OpenCode bash, read and external-directory permissions
 
 Date: 2026-12-01
 Status: Proposed; direction agreed, written design pending review
 
 ## Goal and scope
 
-Reduce routine permission prompts in this repository's OpenCode setup without moving to full trust. The design changes the shared `permission.bash` policy in `.config/opencode/opencode.jsonc` from an ask-first baseline to an allow-first baseline with a small explicit ask and deny set, and it expands the shared `permission.external_directory` allow list for recurring agent-owned runtime paths.
+Reduce routine permission prompts in this repository's OpenCode setup without moving to full trust. The design changes the shared `permission.bash` policy in `.config/opencode/opencode.jsonc` from an ask-first baseline to an allow-first baseline with a small explicit ask and deny set, adds a narrow shared `permission.read` allow list for recurring lane metadata files, and expands the shared `permission.external_directory` allow list for recurring agent-owned runtime paths.
 
-This design applies only to the shared bash and `external_directory` permission rules. It does not widen reviewer write or edit permissions, does not change `opencode-loop-local`'s deny-all policy, and does not modify the separate bash tool-description commit instruction.
+This design applies only to the shared bash, `read` and `external_directory` permission rules. It does not widen reviewer write or edit permissions, does not change `opencode-loop-local`'s deny-all policy, and does not modify the separate bash tool-description commit instruction.
 
 The intent is operational, not security-hardening. OpenCode's shell permission matching is literal and pattern-based. It can reduce accidental dangerous commands and user interruption, but it is not a complete boundary against wrapped or generated shell behavior.
 
 ## Evidence and rationale
 
-Post-`77fbe4972cffad155c88eb99f640a97d52180b83` log data shows that the current ask-first baseline still creates frequent low-value prompts after the recent policy refactor. In the observed window, OpenCode recorded 81 bash asks, 43 `external_directory` asks, 27 read asks and 4 edit asks, while overall evaluated actions were 16,445 allow, 196 ask and 1 deny.
+Post-`77fbe4972cffad155c88eb99f640a97d52180b83` log data shows that the current ask-first baseline still creates frequent low-value prompts after the recent policy refactor. In the observed window, OpenCode recorded 81 bash asks, 43 `external_directory` asks, 28 read asks and 4 edit asks, while overall evaluated actions were 16,445 allow, 196 ask and 1 deny.
 
 The most common bash asks were routine commands such as `git status --short --branch`, `git diff --check`, `bash tests/run.sh static`, `git status --short`, `git log --oneline -10` and `git rebase main`. This indicates that the current baseline still interrupts common review and verification work.
+
+The post-cutoff read asks were even more concentrated. Twelve asks were for `install.env` reads under `state/hub/etc/install.env`, and sixteen asks were for `lane-binding.env` files under `state/.../lane-binding.env`. These are recurring lane and install metadata reads, not broad requests to relax `.env` handling in general.
 
 The post-cutoff `external_directory` asks also show repeated low-value prompts on recurring agent-owned paths. The most common asks were under `/home/agent/.cache/opencode/.../superpowers/...`, with smaller clusters under `/home/agent/.config/nono/packages/...`. The remaining asks were mostly one-off broad host paths such as `/*`, `/home/agent/*`, `/workspace-storage/*`, `/proc/*`, `/usr/local/bin/*`, `.npm` and `.cache/uv`.
 
@@ -78,6 +80,26 @@ Use `git rebase*` as the primary ask rule instead. Because OpenCode parses and e
 
 This design accepts that flag-in-the-middle variants such as `git -C ... rebase ...` or `git -c ... rebase ...` may bypass the ask rule unless later evidence shows that targeted extra patterns are worth the added complexity. The same class of limit applies to the deny set. Semi-YOLO is therefore a friction-optimization policy, not a complete command-classification system.
 
+### Read policy
+
+Add an explicit shared `read` block that keeps `.env` reads cautious by default while allowing only the recurring lane metadata files:
+
+```json
+"permission": {
+  "read": {
+    "*.env": "ask",
+    "*state/hub/etc/install.env": "allow",
+    "*state/*/lane-binding.env": "allow"
+  }
+}
+```
+
+Place the narrow allow rules after `*.env`, because the last matching rule wins.
+
+Do not broaden this policy to all `.env` files. Keep other `.env` reads on ask, because they are more likely to contain credentials or unrelated local state.
+
+Because `read` permissions are evaluated on the path relative to the current worktree, do not hard-code one exact prefix such as `../state/...`. Different worktree depths produce different `../` counts. Use suffix-style patterns that match the stable metadata tail instead.
+
 ### External-directory policy
 
 Keep `external_directory` on an ask-first baseline:
@@ -113,6 +135,12 @@ Keep the shared bash permission block simple:
 
 Do not preserve the existing long allow list once the broad allow baseline exists. Keeping both would add maintenance noise without changing behavior.
 
+Keep the shared `read` block simple too:
+
+- preserve a cautious `.env` baseline
+- add only narrow allows for recurring lane metadata files
+- do not broaden the policy to unrelated `.env` files
+
 Keep the shared `external_directory` block simple too:
 
 - one broad ask baseline
@@ -133,6 +161,9 @@ At minimum, verify in a fresh OpenCode session after restart that:
 - `sudo true` is denied before execution
 - `rm --help` or another safe `rm ...` sample is denied before execution
 - a compound line such as `git status --short && git rebase main` asks because the rebase subcommand asks
+- reading `../state/hub/etc/install.env` or the equivalent path from a deeper worktree no longer asks
+- reading `../state/.../lane-binding.env` or the equivalent path from a deeper worktree no longer asks
+- reading an unrelated `.env` file still asks
 - reading a path under `/home/agent/.cache/opencode/**` no longer asks
 - reading a path under `/home/agent/.config/nono/**` no longer asks
 - reading an outside path such as `/*` still asks
@@ -157,9 +188,10 @@ Rollback is a revert of the config change followed by another restart. Because r
 - Broad allow reduces friction, but it also removes prompts for commands that were previously reviewed case by case.
 - Literal wildcard matching is not a hard security boundary. Wrapped commands, generated commands and some flag-in-the-middle forms can bypass narrow ask or deny rules.
 - The design depends on rule order. A later misplaced broad rule could silently override a narrow protection.
+- Adding narrow `read` allows for lane metadata reduces friction, but it also makes those metadata files readable without a prompt. Keep the allow list limited to stable operational files, not general `.env` paths.
 - Expanding `external_directory` allows on agent-owned paths reduces friction, but it also makes those runtime trees readable without a prompt. Keep the allow list narrow and evidence-based.
 - The separate bash tool-description commit instruction remains a distinct control. This design does not by itself authorize commits.
 
 ## User Check-in
 
-Review this written design before plan writing or implementation. Confirm the bash and `external_directory` scope, the broad-allow plus small ask/deny bash policy, the targeted `external_directory` allows, and the documented matching limits, or request revisions.
+Review this written design before plan writing or implementation. Confirm the bash, `read` and `external_directory` scope, the broad-allow plus small ask/deny bash policy, the narrow lane-metadata read allows, the targeted `external_directory` allows, and the documented matching limits, or request revisions.
