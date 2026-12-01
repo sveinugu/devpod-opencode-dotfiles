@@ -14,6 +14,32 @@ context='k3d-dev-cluster'
 namespace='devspace'
 email='casey@example.test'
 
+# Run the reviewed checkout's devspace.yaml, not a caller-selected config.
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+unset DEVSPACE_CONFIG
+
+isolated_kubeconfig=''
+provision_started=false
+on_exit() {
+  [ -z "$isolated_kubeconfig" ] || rm -f -- "$isolated_kubeconfig"
+  if [ "$provision_started" = true ]; then
+    printf 'Restore the recorded human-global identity manually before another check, even if this check failed.\n' >&2
+  fi
+}
+trap on_exit EXIT
+
+# The pipeline's own kubectl calls use the kubeconfig's current context, and
+# DevSpace can switch to a cached target. Expose only the approved context.
+umask 077
+isolated_kubeconfig="$(mktemp "${TMPDIR:-/tmp}/git-identity-kubeconfig.XXXXXX")"
+kubectl config view --minify --flatten --context "$context" > "$isolated_kubeconfig"
+export KUBECONFIG="$isolated_kubeconfig"
+if [ "$(kubectl config get-contexts -o name)" != "$context" ] ||
+   [ "$(kubectl config current-context)" != "$context" ]; then
+  printf 'refused: could not isolate kube context %s\n' "$context" >&2
+  exit 1
+fi
+
 select_pod() {
   local pods
   pods="$(kubectl --context "$context" -n "$namespace" get pods \
@@ -38,12 +64,12 @@ for key in user.name user.email; do
     env GIT_PAGER=cat git config --global --show-origin --get-all "$key"
 done
 
-trap 'printf "Restore the recorded human-global identity manually before another check, even if this check failed.\n" >&2' EXIT
-
+provision_started=true
 HUB_GITHUB_USER_NAME="$fixture" \
 HUB_GITHUB_USER_EMAIL="$email" \
 HUB_GIT_IDENTITY_ARGS='--no-prompts' \
-devspace --kube-context "$context" -n "$namespace" run-pipeline provision --no-prompts
+devspace --kubeconfig "$KUBECONFIG" --kube-context "$context" -n "$namespace" --no-warn \
+  run-pipeline provision --no-prompts
 
 pod="$(select_pod)"
 actual_name="$(query_global "$pod" user.name)"
