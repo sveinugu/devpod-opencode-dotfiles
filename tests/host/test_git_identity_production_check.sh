@@ -73,7 +73,19 @@ case "${*: -1}" in
 esac
 printf '%s\n' "$value"
 EOF
-chmod +x "$tmpdir/bin/devspace" "$tmpdir/bin/kubectl"
+REAL_RM="$(command -v rm)"
+export REAL_RM
+cat > "$tmpdir/bin/rm" <<'EOF'
+#!/usr/bin/env bash
+# Fails only for the check's temporary kubeconfig when TEST_FAIL_RM=1.
+if [ "${TEST_FAIL_RM:-0}" = 1 ]; then
+  for arg in "$@"; do
+    case "$arg" in *git-identity-kubeconfig.*) exit 1 ;; esac
+  done
+fi
+exec "$REAL_RM" "$@"
+EOF
+chmod +x "$tmpdir/bin/devspace" "$tmpdir/bin/kubectl" "$tmpdir/bin/rm"
 export PATH="$tmpdir/bin:$PATH"
 
 export HOST_KUBECONFIG="$tmpdir/host-kubeconfig"
@@ -123,6 +135,17 @@ if TEST_FAIL_PROVISION=1 run_check 'Casey Example'; then
   fail 'a failed provision must fail the check'
 fi
 grep -Fi 'restore' "$tmpdir/output" >/dev/null || fail 'a failed provision must remind the user to restore the identity'
+assert_target_isolated
+
+reset_case
+TEST_FAIL_RM=1 run_check 'Casey Example' || true
+grep -Fi 'restore' "$tmpdir/output" >/dev/null || fail 'a cleanup failure must not suppress the restoration reminder'
+leftover="$(cat "$TEST_KUBECONFIG_RECORD")"
+grep -F "$leftover" "$tmpdir/output" >/dev/null || fail 'a cleanup failure must report the leftover kubeconfig path'
+if grep -F 'approved.invalid' "$tmpdir/output" >/dev/null; then
+  fail 'a cleanup failure must not display the kubeconfig contents'
+fi
+"$REAL_RM" -f -- "$leftover"
 assert_target_isolated
 
 reset_case
