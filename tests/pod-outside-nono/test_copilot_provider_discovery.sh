@@ -23,7 +23,7 @@ raw_opencode="${OPENCODE_RAW_BINARY:-/usr/local/bin/opencode-raw}"
 synthetic_token='COPILOT_SYNTHETIC_CREDENTIAL_MUST_NOT_REACH_SANDBOX'
 [ -x "$raw_opencode" ] || fail 'raw OpenCode binary is not executable'
 command -v "$nono_bin" >/dev/null || fail 'nono is not available'
-[ -d "${XDG_CONFIG_HOME:-$HOME/.config}/nono/packages/nolabs-ai/opencode-v1" ] || fail 'verified nolabs-ai/opencode-v1 pack is not installed in this operator runtime; test will not install it'
+[ -d "${XDG_CONFIG_HOME:-$HOME/.config}/nono/packages/nolabs-ai/opencode-v1" ] || fail 'nolabs-ai/opencode-v1 pack directory not found in this operator runtime; test will not install it'
 mkdir -p "$tmp_root/home" "$tmp_root/enabled" "$tmp_root/disabled" "$tmp_root/agents"
 
 printf '%s\n' '{"enabled_providers":["github-copilot"],"provider":{}}' >"$tmp_root/enabled.json"
