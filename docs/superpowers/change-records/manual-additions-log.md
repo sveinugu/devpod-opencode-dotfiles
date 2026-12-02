@@ -642,6 +642,12 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: authorize the author to make a follow-up docs-only commit for a required log update, within the authorized scope and role. Amendments, pushes and pull requests remain outside this authority.
 - rationale: let authors record the implementation commit before handoff without a separate commit request.
 
+### 2026-12-02 · `458fe26` — Glow in the workspace image
+
+- scope: workspace image `Dockerfile`
+- change: install Glow v3.1.0 from checksum-pinned Debian packages for amd64 and arm64; reject unsupported architectures.
+- rationale: make Glow available in rebuilt workspace pods without a provisioning-time install.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:
