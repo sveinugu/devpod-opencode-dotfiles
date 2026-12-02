@@ -614,6 +614,10 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: retirement sets `STATUS=retired` in the retained `lane-binding.env` as well as in the lane registry. Other binding fields stay unchanged. If the binding is missing, retirement prints a warning and continues.
 - rationale: retired lanes kept `STATUS=active` in their bindings, which contradicted the registry. The registry stays authoritative, so a missing binding does not block retirement. Bindings of lanes retired before this change are not repaired by this commit.
 
+### 2026-12-02 · `af75d8f`, `575ac9f` — Semi-YOLO permissions transition
+
+- The [design](../specs/2026-12-01-semi-yolo-permissions-design.md) and [plan](../plans/2026-12-02-semi-yolo-permissions.md) supersede the general-agent Bash equivalence in the 2026-11-19 · `8adb747`, `1d147e8` entry.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:
