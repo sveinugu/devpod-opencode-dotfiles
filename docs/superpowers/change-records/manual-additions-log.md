@@ -624,6 +624,12 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: add a Claude-backed code reviewer with the existing code review duties and permissions, and route reviews by the author's model family.
 - rationale: review GPT-authored code with a different model family without switching the existing reviewer.
 
+### 2026-12-02 · `77721e5` — GPT code reviewer name
+
+- scope: OpenCode agents and [model routing](../runbooks/opencode-model-routing-fallback-cheatsheet.md)
+- change: rename `code-reviewer` to `code-reviewer-gpt` and update routing and discovery checks.
+- rationale: distinguish the GPT reviewer from `code-reviewer-claude`.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:
