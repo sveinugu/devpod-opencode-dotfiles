@@ -40,28 +40,7 @@ One test file holds all automated checks: `tests/pod-inside-nono/test_opencode_p
 - Copy this checkout's `.config/opencode/opencode.jsonc` and `.config/opencode/agents/*.md` into `<tmp>/config/opencode/`. Run `opencode-raw debug agent <name> --pure` for each agent, with `OPENCODE_CONFIG_CONTENT`, `OPENCODE_CONFIG` and `OPENCODE_CONFIG_DIR` unset and all four `XDG_*_HOME` variables inside the fixture. Parse the JSON `permission` array. A parse or launch failure fails the test, which also checks that the configuration loads.
 - Fail with a clear message if `opencode-raw --version` is not `1.19.6`. The evaluator mirrors that version only. On an upgrade, check the matcher again and then update the pinned version.
 
-The resolved rule lists come from the real binary. Only the last step is mirrored: the matcher (`Wildcard.match`, confirmed in the 1.19.6 binary) and last-match evaluation (`findLast`). Explain this in the test header. The evaluator does not reproduce how OpenCode builds the request pattern, such as shell parsing or relative read paths. The fresh-session checks in Task 3 cover that.
-
-Plan example of the evaluator interface:
-
-```python
-def wildcard_match(text, pattern):
-    # Mirrors OpenCode 1.19.6 Wildcard.match.
-    text = text.replace("\\", "/")
-    regex = re.sub(r"[.+^${}()|\[\]\\]", lambda m: "\\" + m.group(0), pattern.replace("\\", "/"))
-    regex = regex.replace("*", ".*").replace("?", ".")
-    if regex.endswith(" .*"):
-        regex = regex[:-3] + "( .*)?"
-    return re.fullmatch(regex, text, re.S) is not None
-
-def decide(rules, permission, pattern):
-    # Last matching rule wins. No match means ask.
-    action = "ask"
-    for rule in rules:
-        if wildcard_match(permission, rule["permission"]) and wildcard_match(pattern, rule["pattern"]):
-            action = rule["action"]
-    return action
-```
+The resolved rule lists come from the real binary. The test evaluator mirrors OpenCode 1.19.6 wildcard matching for both the permission and the request pattern. The last matching rule wins; if no rule matches, the result is `ask`. Explain this in the test header. The evaluator takes request patterns as inputs. It does not reproduce shell parsing or the conversion to relative read paths. The fresh-session checks in Task 3 cover those behaviors.
 
 Write the cases as data tables of `(agent, permission, pattern, expected)`. Report every failing row with its agent, input, expected and actual decision, not only the first. The tables below are the acceptance contract for review before implementation.
 
@@ -129,6 +108,10 @@ Shared `external_directory` cases (agent `build`). The input is the directory gl
 | `/home/agent/.cache/opencode/packages/superpowers/skills/*` | allow |
 | `/home/agent/.config/nono/packages/*` | allow |
 | `/workspaces/dotfiles/state/hub/etc/*` | allow |
+| `/home/agent/.config/opencode/skills/*` | allow |
+| `/home/agent/.local/share/opencode/storage/*` | allow |
+| `/home/vscode/.config/opencode/skills/*` | allow |
+| `/home/vscode/.local/share/opencode/storage/*` | allow |
 | `/tmp/x/*` | allow |
 | `/etc/*` | ask |
 | `/home/agent/*` | ask |
