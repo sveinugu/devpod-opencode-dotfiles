@@ -27,6 +27,12 @@ Distinguish verification supplied by the human from checks run by the agent. A s
 
 For temporary file operations, use the environment's `TMPDIR` (or `TMP` / `TEMP`) variable. Use the hub-provided temporary directories instead of tool-suggested defaults such as `/home/agent/.cache/opencode/tmp`. Other temporary file locations are allowed when `TMPDIR` is cumbersome or impractical for the operation.
 
+## Shared workspace files
+
+Being outside a checkout is not, by itself, a reason to refuse an edit. Agents may write non-secret shared workspace files directly when the user explicitly authorizes the write and the target and intended change are clear. Examples include temporary model overrides and user-directed edits to managed metadata.
+
+Use the documented helpers for routine updates to helper-managed files. A general request to fix a problem does not by itself authorize a direct write to managed metadata. This exception does not override role restrictions, tool permissions, sandbox limits, execution boundaries or file-specific restrictions.
+
 ## Skill triggers
 
 When a trigger below applies, use the skill tool unless the full current instructions are already visible in context. Tool-loaded or harness-injected content satisfies loading; a skill name, summary or prior session does not. If compaction removes required guidance, reload it before the affected work. Apply the same rule to required references.
