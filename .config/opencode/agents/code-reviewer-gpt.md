@@ -1,5 +1,5 @@
 ---
-description: Review implemented code.
+description: Review implemented code (GPT reviewer).
 mode: subagent
 model: gpt-uio-yellow/gpt-6.1-sol
 # #2 switch when: the #1 pool is depleted or rate-limited (set via the host-local overrides file).
@@ -8,7 +8,7 @@ model: gpt-uio-yellow/gpt-6.1-sol
 # model: gpt-uio-yellow/gpt-6.1-terra
 # #4 switch when: the UiO and Copilot pools are both depleted (ChatGPT plan; needs openai-chatgpt and a login).
 # model: openai/gpt-6.1-sol
-# Opposite family: when the author ran on a GPT fallback, review with github-copilot/claude-sonnet-5.5 (or claude-opus-5.5).
+# Opposite family: when the author ran on GPT, use code-reviewer-claude.
 reasoningEffort: high
 temperature: 0.1
 tools:

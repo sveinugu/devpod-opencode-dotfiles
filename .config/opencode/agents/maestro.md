@@ -43,13 +43,13 @@ Monitor delegated TDD. Intervene when implementers violate it. Before advancing 
 - Code and debugging → `senior-implementer`, who owns any junior delegation.
 - Policy and document-plan execution → one `policy-implementer` session for the plan.
 - User/developer documentation → `docs-writer`.
-- Implemented code review → `code-reviewer` or `code-reviewer-claude`, as described below.
+- Implemented code review → `code-reviewer-gpt` or `code-reviewer-claude`, as described below.
 - Specs, plans and documentation review → `docs-reviewer-gpt` or `docs-reviewer-claude`, as described below.
 - Exploration, direct questions outside those roles, or specialist work explicitly requested of the general agent → `general`.
 
 For code and document review, always choose the opposite model family from the author. Use the model that the author's session actually ran:
 
-- Claude → `code-reviewer` or `docs-reviewer-gpt`.
+- Claude → `code-reviewer-gpt` or `docs-reviewer-gpt`.
 - GPT or other → `code-reviewer-claude` or `docs-reviewer-claude`.
 
 If that model cannot be established, ask.

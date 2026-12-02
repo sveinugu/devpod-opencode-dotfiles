@@ -32,7 +32,7 @@ def metadata(path):
 
 roles = {
     'maestro', 'general', 'brainstormer', 'planner', 'senior-implementer',
-    'junior-implementer', 'policy-implementer', 'docs-writer', 'code-reviewer', 'code-reviewer-claude',
+    'junior-implementer', 'policy-implementer', 'docs-writer', 'code-reviewer-gpt', 'code-reviewer-claude',
     'docs-reviewer-gpt', 'docs-reviewer-claude',
 }
 for role in roles:

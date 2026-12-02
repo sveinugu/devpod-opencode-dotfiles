@@ -16,7 +16,7 @@ trap 'rm -rf "$tmp_root"' EXIT
 mkdir -p "$tmp_root/config/opencode/agents" "$tmp_root/data" "$tmp_root/state" "$tmp_root/cache"
 cp "$repo_root/.config/opencode/opencode.jsonc" "$tmp_root/config/opencode/"
 cp "$repo_root"/.config/opencode/agents/*.md "$tmp_root/config/opencode/agents/"
-for agent in build plan brainstormer planner docs-writer general maestro code-reviewer code-reviewer-claude docs-reviewer-gpt docs-reviewer-claude policy-implementer senior-implementer junior-implementer; do
+for agent in build plan brainstormer planner docs-writer general maestro code-reviewer-gpt code-reviewer-claude docs-reviewer-gpt docs-reviewer-claude policy-implementer senior-implementer junior-implementer; do
   (
     cd "$tmp_root"
     env -u OPENCODE_CONFIG_CONTENT -u OPENCODE_CONFIG -u OPENCODE_CONFIG_DIR \
@@ -37,7 +37,7 @@ def load_rules(agent):
     return json.loads(text[text.index('{'):])['permission']
 
 authors = ['brainstormer', 'planner', 'docs-writer']
-reviewers = ['code-reviewer', 'code-reviewer-claude', 'docs-reviewer-gpt', 'docs-reviewer-claude']
+reviewers = ['code-reviewer-gpt', 'code-reviewer-claude', 'docs-reviewer-gpt', 'docs-reviewer-claude']
 implementers = ['policy-implementer', 'senior-implementer', 'junior-implementer']
 bound = ['build', 'plan', *authors, 'general', *reviewers]
 rules_by_agent = {agent: load_rules(agent) for agent in [*bound, 'maestro', *implementers]}

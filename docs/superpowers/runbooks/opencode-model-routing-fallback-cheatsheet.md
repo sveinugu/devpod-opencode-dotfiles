@@ -167,7 +167,7 @@ A depleted pool needs an override for **every** role whose `#1` is that model; s
 1. **Fallbacks keep the quality tier and switch quota pool.** Quality-critical roles (`planner`, `senior-implementer`, both code reviewers, `docs-writer`, both docs reviewers) fall back within the strong group (AA Index 51-59 at maximum reasoning) and alternate between a UiO pool and the shared Copilot pool. Exception: the Claude reviewers have no UiO Claude option, so their `#2` is also Copilot and their `#3` is GLM 5.3 (32). Local UiO models (AA Index 32 or lower, or unscored) serve high-volume and utility roles. `brainstormer`, `policy-implementer` and `maestro` start on UiO GPT (`gpt-5.4` is unscored; `gpt-6.1-terra` scores 51) to spread quota. At the configured `high`/`medium` settings scores are lower and the order can change: at `high`, Opus 5.5 scores 51.8 and Sonnet 5.5 41.5, both below `gpt-6.2-sol` (54.9).
 2. **Distribute UiO pools.** Each UiO pool is #1 for different roles, so no single pool drains first. `plan` and `build` are rarely used and are not counted when spreading UiO quota; they mirror `planner` and `senior-implementer`.
 3. **Claude for coding.** `senior-implementer` uses Opus 5.5 (2x Sonnet's price); Sonnet 5.5 is the cheaper Claude option when Copilot credits are tight. `junior-implementer` uses Haiku 5.5 (AA Index 36, cheap).
-4. **Review always uses the opposite model family from the author.** Claude-written code is reviewed by `code-reviewer` (GPT); GPT-written code goes to `code-reviewer-claude`. Specs, plans and docs go to `docs-reviewer-gpt` when the author ran on Claude and to `docs-reviewer-claude` when the author ran on GPT or another family.
+4. **Review always uses the opposite model family from the author.** Claude-written code is reviewed by `code-reviewer-gpt`; GPT-written code goes to `code-reviewer-claude`. Specs, plans and docs go to `docs-reviewer-gpt` when the author ran on Claude and to `docs-reviewer-claude` when the author ran on GPT or another family.
 5. **UiO GPT is preferred over the same GPT model on Copilot.** Copilot GPT is a cross-pool fallback. At the top of the range, `gpt-6.2-sol` (57) costs half of Opus (59); `gpt-6.1-sol` and Sonnet 5.5 cost the same.
 6. **Copilot is #1 only where quality matters more than volume:** `planner`, `senior-implementer`, `junior-implementer` (Haiku), `docs-writer`, `code-reviewer-claude`, `docs-reviewer-claude`.
 
@@ -209,7 +209,7 @@ The **#4 ChatGPT** column (the `#4` comments in the agent files and `opencode.js
 | `planner` | Copilot `claude-opus-5.5` (59) | UiO `gpt-6.1-sol` (55) | Copilot `gpt-6.2-sol` (57) | `gpt-6.2-sol` (57) | |
 | `senior-implementer` | Copilot `claude-opus-5.5` (59) | UiO `gpt-6.1-sol` (55) | Copilot `gpt-6.2-sol` (57) | `gpt-6.1-terra` (51) | Cheaper Claude when credits are tight: Copilot `claude-sonnet-5.5` (55) |
 | `junior-implementer` | Copilot `claude-haiku-5.5` (36) | UiO `Kimi-K2.6` (n/a) | UiO `GLM-5.3-NVFP4` (32) | `gpt-6-luna` (28) | |
-| `code-reviewer` | UiO `gpt-6.1-sol` (55) | Copilot `gpt-6.2-sol` (57) | UiO `gpt-6.1-terra` (51) | `gpt-6.1-sol` (55) | GPT reviews Claude-written code |
+| `code-reviewer-gpt` | UiO `gpt-6.1-sol` (55) | Copilot `gpt-6.2-sol` (57) | UiO `gpt-6.1-terra` (51) | `gpt-6.1-sol` (55) | GPT reviews Claude-written code |
 | `code-reviewer-claude` | Copilot `claude-opus-5.5` (59) | Copilot `claude-sonnet-5.5` (55) | UiO `GLM-5.3-NVFP4` (32) | none; keep `#3` (GLM) so the reviewer stays non-GPT | Reviews GPT-written code; no UiO Claude exists, so `#2` shares the Copilot pool |
 | `docs-writer` | Copilot `claude-sonnet-5.5` (55) | UiO `gpt-6.1-terra` (51) | Copilot `gpt-6.2-sol` (57) | `gpt-6.1-terra` (51) | |
 | `docs-reviewer-gpt` | UiO `gpt-6.1-sol` (55) | Copilot `gpt-6.2-sol` (57) | UiO `gpt-6.1-terra` (51) | `gpt-6.1-sol` (55) | Reviews Claude-authored specs, plans and docs |
@@ -239,7 +239,7 @@ Claude-backed roles keep their `temperature` and `reasoningEffort` settings. If 
 
 | UiO pool | Roles using it as #1 |
 |---|---|
-| `gpt-6.1-sol` | `code-reviewer`, `docs-reviewer-gpt` |
+| `gpt-6.1-sol` | `code-reviewer-gpt`, `docs-reviewer-gpt` |
 | `gpt-6.1-terra` | `maestro` |
 | `gpt-5.4` | `brainstormer`, `policy-implementer` |
 | `gpt-6-luna` | `explore` |

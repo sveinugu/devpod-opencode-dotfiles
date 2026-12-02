@@ -55,7 +55,7 @@ Config lives in `.config/opencode/`. This directory is symlinked to `~/.config/o
 - `opencode.jsonc` — model config, permission rules, plugins
 - `AGENTS.md` — shared working agreements and triggers for harness skills
 - `agents/maestro.md` — primary orchestrator (low-power model, delegates everything)
-- `agents/*.md` — specialist subagents (planner, senior/junior implementer, code-reviewer, docs-writer, etc.)
+- `agents/*.md` — specialist subagents (planner, senior/junior implementer, code-reviewer-gpt, docs-writer, etc.)
 - `commands/*.md` — slash command definitions (loop-* family)
 - `plugins/opencode-loop.ts` — installer-generated OpenCode Loop plugin (gitignored)
 
