@@ -618,6 +618,12 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 
 - The [design](../specs/2026-12-01-semi-yolo-permissions-design.md) and [plan](../plans/2026-12-02-semi-yolo-permissions.md) supersede the general-agent Bash equivalence in the 2026-11-19 · `8adb747`, `1d147e8` entry.
 
+### 2026-12-02 · `08e89ac` — Claude code reviewer
+
+- scope: OpenCode agents and [model routing](../runbooks/opencode-model-routing-fallback-cheatsheet.md)
+- change: add a Claude-backed code reviewer with the existing code review duties and permissions, and route reviews by the author's model family.
+- rationale: review GPT-authored code with a different model family without switching the existing reviewer.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:
