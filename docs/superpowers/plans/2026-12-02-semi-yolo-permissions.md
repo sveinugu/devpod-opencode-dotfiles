@@ -162,8 +162,10 @@ Structural cases, from each resolved rule list:
 
 The agent configuration at `~/.config/opencode` is a symlink to `/workspaces/dotfiles/main/.config/opencode`. Deployment therefore happens when Maestro merges this branch into `main`. Running sessions keep their current permissions until OpenCode restarts.
 
+Commit `77721e5` renamed `code-reviewer` to `code-reviewer-gpt`. The spec and Task 2 use the original name. For the installed-config check, use `code-reviewer-gpt` with the same permission expectations.
+
 - [ ] After review and the merge, ask the human to restart OpenCode.
-- [ ] Run `opencode-raw debug agent <name>` against the installed configuration (no fixture) for `maestro`, `code-reviewer`, `senior-implementer` and `opencode-loop-local`. Confirm that the first three resolve as in Task 2, and that `opencode-loop-local` still ends with its `*` deny, so bash `git status`, read `README.md` and edit `foo.md` all resolve to deny. This is a read-only check in the agent's own context.
+- [ ] Run `opencode-raw debug agent <name>` against the installed configuration (no fixture) for `maestro`, `code-reviewer-gpt`, `senior-implementer` and `opencode-loop-local`. Confirm that the first three resolve as in Task 2, and that `opencode-loop-local` still ends with its `*` deny, so bash `git status`, read `README.md` and edit `foo.md` all resolve to deny. This is a read-only check in the agent's own context.
 
 ### User Check-in — Fresh-session evidence
 
