@@ -654,6 +654,12 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: install Leaf 1.29.3 from checksum-pinned Linux binaries for amd64 and arm64; reject unsupported architectures.
 - rationale: make Leaf available in rebuilt workspace pods without using its self-update mechanism.
 
+### 2026-12-02 · `d777b01` — Glow agent config access
+
+- scope: workspace image and secure nono profile
+- change: create the agent's Glow config directory and grant the sandbox access to that directory.
+- rationale: let Glow create its default configuration without granting access to the entire agent config directory.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:
