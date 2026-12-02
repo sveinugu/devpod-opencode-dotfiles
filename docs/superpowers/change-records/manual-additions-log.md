@@ -7,7 +7,7 @@ Purpose: track operational, security, harness/workflow and verification-strategy
 - Primary ordering is chronological by **commit date** (oldest first).
 - Each entry header includes **date + commit(s)** and summarizes one stable addition.
 - Log only committed work. Each entry must reference actual implementation commit hash(es); do not include uncommitted changes or pending placeholders.
-- The change author assesses and updates this log after the implementation commit and before handoff. A follow-up docs-only update can reference that commit explicitly. This does not independently authorize an additional commit.
+- The change author assesses and updates this log after the implementation commit and before handoff. The [authoring guide](../AGENTS.md#manual-additions-maintenance) authorizes a follow-up docs-only commit for the required log update.
 - Entries record only **still-valid additions at current `HEAD`**.
 - Do not list implementation-only fixes that merely align existing approved behavior.
 - Do not list reverted experiments or superseded states.
@@ -629,6 +629,12 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - scope: OpenCode agents and [model routing](../runbooks/opencode-model-routing-fallback-cheatsheet.md)
 - change: rename `code-reviewer` to `code-reviewer-gpt` and update routing and discovery checks.
 - rationale: distinguish the GPT reviewer from `code-reviewer-claude`.
+
+### 2026-12-02 · `cd21567` — Authorized shared workspace writes
+
+- scope: [shared OpenCode policy](../../../.config/opencode/AGENTS.md#shared-workspace-files) and model routing runbook
+- change: permit explicit, clear user-directed writes to non-secret shared workspace files, subject to existing restrictions. Routine helper-managed updates use documented helpers.
+- rationale: allow user-directed edits such as model overrides and lane metadata without treating a location outside a checkout as a prohibition.
 
 ## Operator reminder
 

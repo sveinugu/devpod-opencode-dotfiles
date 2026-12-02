@@ -26,6 +26,8 @@ This requirement applies to committed changes to `devpod-opencode-dotfiles` itse
 
 For still-current operational, security, harness/workflow or verification-strategy changes outside a full spec/plan cycle, the author must assess and update [the manual additions log](change-records/manual-additions-log.md). Do this after the implementation commit and before handoff.
 
+This requirement authorizes the author to make a follow-up docs-only commit for the required log update, within the authorized scope and role. It does not authorize amendments, pushes or pull requests.
+
 Follow the log's organizing principles:
 
 - Group related commits and keep chronological order by commit date.
