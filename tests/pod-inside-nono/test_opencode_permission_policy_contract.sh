@@ -16,7 +16,7 @@ trap 'rm -rf "$tmp_root"' EXIT
 mkdir -p "$tmp_root/config/opencode/agents" "$tmp_root/data" "$tmp_root/state" "$tmp_root/cache"
 cp "$repo_root/.config/opencode/opencode.jsonc" "$tmp_root/config/opencode/"
 cp "$repo_root"/.config/opencode/agents/*.md "$tmp_root/config/opencode/agents/"
-for agent in build plan brainstormer planner docs-writer general maestro code-reviewer docs-reviewer-gpt docs-reviewer-claude policy-implementer senior-implementer junior-implementer; do
+for agent in build plan brainstormer planner docs-writer general maestro code-reviewer code-reviewer-claude docs-reviewer-gpt docs-reviewer-claude policy-implementer senior-implementer junior-implementer; do
   (
     cd "$tmp_root"
     env -u OPENCODE_CONFIG_CONTENT -u OPENCODE_CONFIG -u OPENCODE_CONFIG_DIR \
@@ -37,7 +37,7 @@ def load_rules(agent):
     return json.loads(text[text.index('{'):])['permission']
 
 authors = ['brainstormer', 'planner', 'docs-writer']
-reviewers = ['code-reviewer', 'docs-reviewer-gpt', 'docs-reviewer-claude']
+reviewers = ['code-reviewer', 'code-reviewer-claude', 'docs-reviewer-gpt', 'docs-reviewer-claude']
 implementers = ['policy-implementer', 'senior-implementer', 'junior-implementer']
 bound = ['build', 'plan', *authors, 'general', *reviewers]
 rules_by_agent = {agent: load_rules(agent) for agent in [*bound, 'maestro', *implementers]}
@@ -76,6 +76,10 @@ cases = {
 expected_bash = [('*', 'allow'), *[(p, 'ask') for p in ('git rebase*', 'git reset*', 'git revert*', 'rm *', 'ssh*', 'scp*', 'sftp*', 'ftp*')],
                  ('git push*', 'deny'), ('sudo*', 'deny')]
 errors = []
+claude_text = (root / 'code-reviewer-claude.json').read_text()
+claude = json.loads(claude_text[claude_text.index('{'):])
+if claude['model'] != {'providerID': 'github-copilot', 'modelID': 'claude-opus-5.5'}:
+    errors.append(f"code-reviewer-claude: unexpected model {claude['model']!r}")
 for permission, groups in cases.items():
     for expected, patterns in groups.items():
         for pattern in patterns:
