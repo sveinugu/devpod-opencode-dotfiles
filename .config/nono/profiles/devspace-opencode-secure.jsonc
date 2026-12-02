@@ -13,6 +13,7 @@
   "filesystem": {
     "allow": [
       "$HOME/.cache",
+      "$HOME/.config/glow",
       "$HOME/.npm",
       "$HOME/.local/share/direnv",
       "$HOME/.prefect",

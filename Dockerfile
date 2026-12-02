@@ -77,6 +77,8 @@ ENV SHELL="/usr/bin/zsh"
 
 # Create dedicated non-sudo runtime identity for sandboxed agent/OpenCode workloads
 RUN if ! id -u agent >/dev/null 2>&1; then useradd --create-home --shell /usr/bin/zsh agent; fi
+RUN install -d -o agent -g agent -m 0755 /home/agent/.config \
+    && install -d -o agent -g agent -m 0700 /home/agent/.config/glow
 
 # The agent's primary group can traverse this operator-owned root, but cannot
 # list or write it. Sandboxes need separate grants to child directories.
