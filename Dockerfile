@@ -6,6 +6,9 @@ ENV DEBIAN_FRONTEND=noninteractive
 ARG OPENCODE_VERSION=1.19.6
 ARG OPENCODE_LINUX_X64_SHA256=47734e08968b30cc22a0bffb6d9feeed76ad4aa743213a12122040392d09a057
 ARG OPENCODE_LINUX_ARM64_SHA256=5b68c1f4c5e75b4134e664cc8f36d634d64208d4fcfe5bcf3b48bab699c2dbac
+ARG GLOW_VERSION=3.1.0
+ARG GLOW_AMD64_SHA256=807c393ccb39b79bbb8e6ae4b6940854ac93d692f8b45a4eccd65ff5a53488c3
+ARG GLOW_ARM64_SHA256=3bb6574ff9144dbe92085b813b27872485a2cd4deb3c2205eff92b9cdd5ec526
 ARG HUB_ALLOW_VSCODE_SUDO_NOPASSWD_ALL=0
 
 RUN printf 'HUB_ALLOW_VSCODE_SUDO_NOPASSWD_ALL=%s\n' "${HUB_ALLOW_VSCODE_SUDO_NOPASSWD_ALL}"
@@ -31,6 +34,19 @@ RUN apt-get update \
 
 # Start the Name Service Cache Daemon (nscd) as a workaround for https://github.com/nolabs-ai/nono/issues/1827.
 RUN service nscd start
+
+# Install the pinned Glow package for the image architecture.
+RUN set -eux; \
+    glow_arch="$(dpkg --print-architecture)"; \
+    case "$glow_arch" in \
+      amd64) glow_sha256="$GLOW_AMD64_SHA256" ;; \
+      arm64) glow_sha256="$GLOW_ARM64_SHA256" ;; \
+      *) echo "Unsupported architecture for pinned Glow install: $glow_arch" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL "https://github.com/charmbracelet/glow/releases/download/v${GLOW_VERSION}/glow_${GLOW_VERSION}_${glow_arch}.deb" -o /tmp/glow.deb; \
+    printf '%s  %s\n' "$glow_sha256" /tmp/glow.deb | sha256sum -c -; \
+    dpkg -i /tmp/glow.deb; \
+    rm /tmp/glow.deb
 
 # Trust only workspace-managed repositories across shared runtime users.
 RUN git config --system --add safe.directory /workspaces/dotfiles/*
