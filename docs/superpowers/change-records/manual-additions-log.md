@@ -636,6 +636,12 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: permit explicit, clear user-directed writes to non-secret shared workspace files, subject to existing restrictions. Routine helper-managed updates use documented helpers.
 - rationale: allow user-directed edits such as model overrides and lane metadata without treating a location outside a checkout as a prohibition.
 
+### 2026-12-02 · `c9b3340` — Follow-up log commit authority
+
+- scope: [authoring guide](../AGENTS.md#manual-additions-maintenance) and this log
+- change: authorize the author to make a follow-up docs-only commit for a required log update, within the authorized scope and role. Amendments, pushes and pull requests remain outside this authority.
+- rationale: let authors record the implementation commit before handoff without a separate commit request.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:
