@@ -648,6 +648,12 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: install Glow v3.1.0 from checksum-pinned Debian packages for amd64 and arm64; reject unsupported architectures.
 - rationale: make Glow available in rebuilt workspace pods without a provisioning-time install.
 
+### 2026-12-02 · `15a3e1f` — Leaf in the workspace image
+
+- scope: workspace image `Dockerfile`
+- change: install Leaf 1.29.3 from checksum-pinned Linux binaries for amd64 and arm64; reject unsupported architectures.
+- rationale: make Leaf available in rebuilt workspace pods without using its self-update mechanism.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:
