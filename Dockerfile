@@ -9,6 +9,9 @@ ARG OPENCODE_LINUX_ARM64_SHA256=5b68c1f4c5e75b4134e664cc8f36d634d64208d4fcfe5bcf
 ARG GLOW_VERSION=3.1.0
 ARG GLOW_AMD64_SHA256=807c393ccb39b79bbb8e6ae4b6940854ac93d692f8b45a4eccd65ff5a53488c3
 ARG GLOW_ARM64_SHA256=3bb6574ff9144dbe92085b813b27872485a2cd4deb3c2205eff92b9cdd5ec526
+ARG LEAF_VERSION=1.29.3
+ARG LEAF_AMD64_SHA256=4037cbe69a24820921ad56f2c43595c52563ec57ffce80e9b9cf53d2e2c40cf7
+ARG LEAF_ARM64_SHA256=f07a87be4c6ccbabd2864bc61c1d72aa249d832cf1b2a01bed980529b19ef125
 ARG HUB_ALLOW_VSCODE_SUDO_NOPASSWD_ALL=0
 
 RUN printf 'HUB_ALLOW_VSCODE_SUDO_NOPASSWD_ALL=%s\n' "${HUB_ALLOW_VSCODE_SUDO_NOPASSWD_ALL}"
@@ -47,6 +50,18 @@ RUN set -eux; \
     printf '%s  %s\n' "$glow_sha256" /tmp/glow.deb | sha256sum -c -; \
     dpkg -i /tmp/glow.deb; \
     rm /tmp/glow.deb
+
+# Install the pinned Leaf binary for the image architecture.
+RUN set -eux; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) leaf_asset=leaf-linux-x86_64; leaf_sha256="$LEAF_AMD64_SHA256" ;; \
+      arm64) leaf_asset=leaf-linux-arm64; leaf_sha256="$LEAF_ARM64_SHA256" ;; \
+      *) echo "Unsupported architecture for pinned Leaf install" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL "https://github.com/RivoLink/leaf/releases/download/${LEAF_VERSION}/${leaf_asset}" -o /tmp/leaf; \
+    printf '%s  %s\n' "$leaf_sha256" /tmp/leaf | sha256sum -c -; \
+    install -o root -g root -m 0755 /tmp/leaf /usr/local/bin/leaf; \
+    rm /tmp/leaf
 
 # Trust only workspace-managed repositories across shared runtime users.
 RUN git config --system --add safe.directory /workspaces/dotfiles/*
