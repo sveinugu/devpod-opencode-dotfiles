@@ -117,6 +117,7 @@ case "$context" in
       tests/pod-inside-nono/test_provider_enablement_sync_contract.sh
       tests/pod-inside-nono/test_opencode_model_overrides_helper_contract.sh
       tests/pod-inside-nono/test_opencode_config_precedence_regression.sh
+      tests/pod-inside-nono/test_opencode_permission_policy_contract.sh
       tests/pod-inside-nono/test_copilot_catalog_discovery.sh
       tests/pod-inside-nono/test_new_worktree.sh
       tests/pod-inside-nono/test_retire_worktree.sh
