@@ -13,7 +13,6 @@ temperature: 0.25
 tools:
   write: true
   edit: true
-  bash: true
 permission:
   bash: allow
 ---

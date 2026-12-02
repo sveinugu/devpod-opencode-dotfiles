@@ -13,11 +13,6 @@ temperature: 0.2
 tools:
   write: true
   edit: true
-  bash: true
-permission:
-  bash:
-    git commit*: allow
-    git add*: allow
 ---
 
 Use writing-plans for plans and writing-skills for skill authoring. Unless those checkpoints are explicitly waived, write and commit the plan.

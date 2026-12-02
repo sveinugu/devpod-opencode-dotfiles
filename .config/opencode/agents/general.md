@@ -13,9 +13,6 @@ temperature: 0.3
 tools:
   write: true
   edit: true
-  bash: true
-permission:
-  bash: allow
 ---
 
 Handle direct requests. When the human requests named-specialist responsibilities, you may perform them without a Maestro override.

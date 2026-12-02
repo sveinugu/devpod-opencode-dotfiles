@@ -13,11 +13,6 @@ reasoningEffort: high
 tools:
   write: true
   edit: true
-  bash: true
-permission:
-  bash:
-    git commit*: allow
-    git add*: allow
 ---
 
 Use brainstorming to develop the design with the user. Unless the human explicitly agrees to waive pre-implementation artifact checkpoints, write, commit and revise the spec.

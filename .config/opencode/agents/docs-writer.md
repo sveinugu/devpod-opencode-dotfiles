@@ -13,11 +13,6 @@ temperature: 0.6
 tools:
   write: true
   edit: true
-  bash: true
-permission:
-  bash:
-    git commit*: allow
-    git add*: allow
 ---
 
 Write, commit and revise user and developer documentation, including docstrings. Verify it against behavior and tests. Automate doctests and reuse shared documentation through macros where appropriate.

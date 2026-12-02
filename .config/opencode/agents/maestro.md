@@ -13,10 +13,9 @@ temperature: 0.15
 tools:
   write: false
   edit: false
-  bash: true
 permission:
   bash:
-    git worktree*: allow
+    git rebase*: allow
   task:
     "orchestrate:dispatch": allow
     "orchestrate:git-worktree": allow

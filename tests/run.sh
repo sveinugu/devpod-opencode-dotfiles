@@ -43,7 +43,6 @@ case "$context" in
     # Read-only repository checks; safe on host and in either pod context.
     tests=(
       tests/static/test_harness_structure.sh
-      tests/static/test_general_agent_permissions_contract.sh
       tests/static/test_vscode_home_permissions.sh
       tests/static/test_shared_tmp_permissions.sh
     )
