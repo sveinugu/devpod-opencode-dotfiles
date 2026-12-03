@@ -1,5 +1,5 @@
 ---
-description: Review specs, plans and documentation written by a Claude-backed author (GPT reviewer).
+description: Review specs, plans and documentation using the GPT-default reviewer role.
 mode: subagent
 model: gpt-uio-yellow/gpt-6.1-sol
 # #2 switch when: the #1 pool is depleted or rate-limited (set via the host-local overrides file).
@@ -8,6 +8,7 @@ model: gpt-uio-yellow/gpt-6.1-sol
 # model: gpt-uio-yellow/gpt-6.1-terra
 # #4 switch when: the UiO and Copilot pools are both depleted (ChatGPT plan; needs openai-chatgpt and a login).
 # model: openai/gpt-6.1-sol
+# Check the effective reviewer model against the author's family before use.
 reasoningEffort: high
 temperature: 0.1
 tools:

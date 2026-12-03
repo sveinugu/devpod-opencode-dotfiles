@@ -8,7 +8,7 @@ model: gpt-uio-yellow/gpt-6.1-sol
 # model: gpt-uio-yellow/gpt-6.1-terra
 # #4 switch when: the UiO and Copilot pools are both depleted (ChatGPT plan; needs openai-chatgpt and a login).
 # model: openai/gpt-6.1-sol
-# Opposite family: when the author ran on GPT, use code-reviewer-claude.
+# Check the effective reviewer model against the author's family before use.
 reasoningEffort: high
 temperature: 0.1
 tools:

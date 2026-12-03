@@ -47,12 +47,12 @@ Monitor delegated TDD. Intervene when implementers violate it. Before advancing 
 - Specs, plans and documentation review → `docs-reviewer-gpt` or `docs-reviewer-claude`, as described below.
 - Exploration, direct questions outside those roles, or specialist work explicitly requested of the general agent → `general`.
 
-For code and document review, always choose the opposite model family from the author. Use the model that the author's session actually ran:
+For code and document review, choose a reviewer from a different model family than the author. Compare the model the author's session actually ran with the reviewer's effective model, including any override. A different provider or model version within the same family does not count.
 
-- Claude → `code-reviewer-gpt` or `docs-reviewer-gpt`.
-- GPT or other → `code-reviewer-claude` or `docs-reviewer-claude`.
+- By default, Claude authors go to `code-reviewer-gpt` or `docs-reviewer-gpt`, and GPT authors go to `code-reviewer-claude` or `docs-reviewer-claude`.
+- GLM, Kimi or another family can review when its family differs from the author's. Check the effective model rather than the reviewer role name.
 
-If that model cannot be established, ask.
+If either family cannot be established or no different-family reviewer is available, ask before proceeding.
 
 ## Dispatch and completion
 
