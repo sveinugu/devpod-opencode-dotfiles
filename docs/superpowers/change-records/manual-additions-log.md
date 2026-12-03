@@ -666,6 +666,12 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: create the Glow config directory in the agent-home init container instead of the image layer.
 - rationale: the persistent home mount hides directories created in the image.
 
+### 2026-12-03 · `ed1c332` — Different-family review routing
+
+- scope: OpenCode reviewer agents and [model routing](../runbooks/opencode-model-routing-fallback-cheatsheet.md#design-rules)
+- change: compare the author's actual model family with the reviewer's effective family, including overrides. Ask if either family is unknown or no eligible reviewer is available.
+- rationale: allow GLM, Kimi and other families to review without treating a different provider or version as a different family.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:
