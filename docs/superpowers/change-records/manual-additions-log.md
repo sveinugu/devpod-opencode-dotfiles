@@ -660,6 +660,12 @@ Coverage: the 50 commits in `b540e1c..07f048d`, reviewed against the resulting s
 - change: create the agent's Glow config directory and grant the sandbox access to that directory.
 - rationale: let Glow create its default configuration without granting access to the entire agent config directory.
 
+### 2026-12-02 · `25c384b` — Glow config on the agent home volume
+
+- scope: workspace deployment and image
+- change: create the Glow config directory in the agent-home init container instead of the image layer.
+- rationale: the persistent home mount hides directories created in the image.
+
 ## Operator reminder
 
 After updates affecting `Dockerfile` or deployment manifests:
